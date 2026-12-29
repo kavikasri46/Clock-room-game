@@ -8,6 +8,7 @@ const hud = document.getElementById('hud');
 const playBtn = document.getElementById('playBtn');
 const restartBtn = document.getElementById('restartBtn');
 const keysCountEl = document.getElementById('keysCount');
+const scoreValueEl = document.getElementById('scoreValue');
 const timerValueEl = document.getElementById('timerValue');
 const batteryFillEl = document.getElementById('batteryFill');
 const levelBadgeEl = document.getElementById('levelBadge');
@@ -176,6 +177,7 @@ let gameState = 'START'; // START | PLAYING | GAMEOVER | VICTORY
 let lastTime = 0;
 let tickParity = false;
 let timeLeft = 180; // 3:00 countdown timer (Phase 15)
+let score = 0; // Scoring system across all 4 levels (Phase 21)
 
 const WORLD_W = 1400;
 const WORLD_H = 1000;
@@ -465,6 +467,7 @@ function resetGame() {
   exitDoor.unlocked = false;
   currentLevel = 1;
   timeLeft = 180;
+  score = 0;
   enemy.baseSpeed = 102;
   enemy.chaseSpeed = 142;
   masterClock.hour = 12;
@@ -499,6 +502,7 @@ function resetGame() {
 
 function updateHUD() {
   keysCountEl.textContent = `${player.keysCollected} / 3`;
+  if (scoreValueEl) scoreValueEl.textContent = score;
   if (timerValueEl) {
     const mins = Math.floor(Math.max(0, timeLeft) / 60);
     const secs = Math.floor(Math.max(0, timeLeft) % 60);
@@ -566,6 +570,10 @@ function checkMasterClockSolved() {
   if (!target.solved && target.hour === target.targetHour && target.minute === target.targetMinute) {
     audio.playPickup();
     target.solved = true;
+
+    // Award points for correct answer + speed bonus (Phase 21)
+    const speedBonus = Math.floor(Math.max(0, timeLeft) * 2);
+    score += 100 * currentLevel + speedBonus;
 
     if (currentLevel === 1) {
       // Unlock Level 2
@@ -1032,14 +1040,16 @@ function triggerEnd(victory, customMessage = null) {
   endScreen.classList.add('active');
 
   if (victory) {
+    const escapeBonus = Math.floor(Math.max(0, timeLeft) * 5);
+    score += escapeBonus;
     endTitleEl.textContent = 'YOU ESCAPED';
     endTitleEl.classList.add('victory');
-    endSubtitleEl.textContent = customMessage || 'You wound the final lock and slipped past the chimes.';
+    endSubtitleEl.textContent = `${customMessage || 'You solved all four chambers and escaped!'} Final Score: ${score}`;
     audio.playPickup();
   } else {
     endTitleEl.textContent = 'YOU DIED';
     endTitleEl.classList.remove('victory');
-    endSubtitleEl.textContent = customMessage || 'The Clockwork Stalker claimed another soul.';
+    endSubtitleEl.textContent = `${customMessage || 'The Clockwork Stalker claimed another soul.'} Final Score: ${score}`;
     audio.playSting();
   }
 }
