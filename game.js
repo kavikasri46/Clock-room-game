@@ -378,6 +378,29 @@ const towerSconces = [
   { x: 420, y: 760 },
 ];
 
+// Level 4: Final Haunted Clock Chamber (Phase 16)
+const level4Furniture = [
+  { type: 'bookshelf', x: 200, y: 80, w: 150, h: 36 },
+  { type: 'table', x: 220, y: 420, w: 120, h: 64 },
+  { type: 'armchair', x: 460, y: 320, w: 56, h: 56 },
+  { type: 'desk', x: 680, y: 480, w: 140, h: 64 },
+  { type: 'bookshelf', x: 960, y: 180, w: 40, h: 170 },
+  { type: 'table', x: 980, y: 700, w: 120, h: 60 },
+];
+
+const level4Rugs = [
+  { x: 195, y: 395, w: 170, h: 115, color: '#2b090d' },
+  { x: 655, y: 455, w: 190, h: 145, color: '#240812' },
+];
+
+// Four independent interactive clocks in the Final Haunted Clock Chamber
+const level4Clocks = [
+  { name: 'North-West Clock', x: 110, y: 110, size: 24, hour: 12, minute: 0, targetHour: 1, targetMinute: 0, clue: 'NW Clock: Set to 1:00.', solved: false },
+  { name: 'North-East Clock', x: 1230, y: 110, size: 24, hour: 12, minute: 0, targetHour: 5, targetMinute: 0, clue: 'NE Clock: Set to 5:00.', solved: false },
+  { name: 'South-West Clock', x: 110, y: 880, size: 24, hour: 12, minute: 0, targetHour: 7, targetMinute: 0, clue: 'SW Clock: Set to 7:00.', solved: false },
+  { name: 'South-East Clock', x: 1230, y: 880, size: 24, hour: 12, minute: 0, targetHour: 10, targetMinute: 0, clue: 'SE Clock: Set to 10:00.', solved: false },
+];
+
 // Moving Obstacles (Phase 9: Clockwork Gears / Pendulum Blades)
 const movingObstacles = [
   { x: 420, y: 380, radius: 18, vx: 110, vy: 0, minX: 340, maxX: 520, minY: 380, maxY: 380 },
@@ -459,6 +482,11 @@ function resetGame() {
     c.minute = 0;
     c.solved = false;
   });
+  level4Clocks.forEach((c) => {
+    c.hour = 12;
+    c.minute = 0;
+    c.solved = false;
+  });
   activeClock = masterClock;
   clockModal.classList.add('hidden');
   clockModal.classList.remove('active');
@@ -484,9 +512,12 @@ function updateHUD() {
   } else if (currentLevel === 2) {
     const solvedCount = level2Clocks.filter((c) => c.solved).length;
     objectiveTextEl.textContent = `First clock 6:00. | Second clock: 9:00. (${solvedCount}/2 solved — Press E)`;
-  } else {
+  } else if (currentLevel === 3) {
     const solvedCount = level3Clocks.filter((c) => c.solved).length;
     objectiveTextEl.textContent = `First clock 2:00. | Second clock 4:00. | Third clock 8:00. (${solvedCount}/3 solved)`;
+  } else {
+    const solvedCount = level4Clocks.filter((c) => c.solved).length;
+    objectiveTextEl.textContent = `FINAL CHAMBER: Solve all 4 clocks (${solvedCount}/4) to unlock Exit!`;
   }
 }
 
@@ -563,15 +594,32 @@ function checkMasterClockSolved() {
       setTimeout(() => {
         toggleClockModal(false);
       }, 750);
-    } else {
+    } else if (currentLevel === 3) {
       const allSolved = level3Clocks.every((c) => c.solved);
       if (allSolved) {
-        exitDoor.unlocked = true;
+        currentLevel = 4;
+        exitDoor.unlocked = false;
+        enemy.baseSpeed = 138;
+        enemy.chaseSpeed = 178;
         if (clockClueEl) {
-          clockClueEl.innerHTML = '<span style="color:#7be094">All 3 Tower Clocks solved! Exit Unlocked!</span>';
+          clockClueEl.innerHTML = '<span style="color:#7be094">All 3 Tower Clocks solved! Final Chamber Unlocked!</span>';
         }
       } else if (clockClueEl) {
         clockClueEl.innerHTML = '<span style="color:#7be094">Correct! Solve the remaining Tower Clocks.</span>';
+      }
+      updateHUD();
+      setTimeout(() => {
+        toggleClockModal(false);
+      }, 750);
+    } else {
+      const allSolved = level4Clocks.every((c) => c.solved);
+      if (allSolved) {
+        exitDoor.unlocked = true;
+        if (clockClueEl) {
+          clockClueEl.innerHTML = '<span style="color:#7be094">All 4 Final Clocks solved! Exit Unlocked!</span>';
+        }
+      } else if (clockClueEl) {
+        clockClueEl.innerHTML = '<span style="color:#7be094">Correct! Solve the remaining Final Clocks.</span>';
       }
       updateHUD();
       setTimeout(() => {
@@ -703,7 +751,7 @@ window.addEventListener('keydown', (e) => {
           toggleClockModal(true, masterClock);
         }
       } else {
-        const list = currentLevel === 3 ? level3Clocks : level2Clocks;
+        const list = currentLevel === 4 ? level4Clocks : currentLevel === 3 ? level3Clocks : level2Clocks;
         const nearbyClock = list.find(
           (c) => !c.solved && Math.hypot(player.x - c.x, player.y - c.y) < 70
         );
@@ -756,7 +804,13 @@ function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
 
 function moveWithCollisions(entity, dx, dy) {
   const activeFurniture =
-    currentLevel === 3 ? level3Furniture : currentLevel === 2 ? level2Furniture : furniture;
+    currentLevel === 4
+      ? level4Furniture
+      : currentLevel === 3
+        ? level3Furniture
+        : currentLevel === 2
+          ? level2Furniture
+          : furniture;
   const obstacles = [...walls, ...activeFurniture];
   entity.x += dx;
   for (const w of obstacles) {
@@ -1023,7 +1077,8 @@ function render(time) {
     return;
   }
 
-  ctx.fillStyle = currentLevel === 3 ? '#07060b' : currentLevel === 2 ? '#0b0d12' : '#09090c';
+  ctx.fillStyle =
+    currentLevel === 4 ? '#080305' : currentLevel === 3 ? '#07060b' : currentLevel === 2 ? '#0b0d12' : '#09090c';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const camX = Math.max(0, Math.min(WORLD_W - canvas.width, player.x - canvas.width / 2));
@@ -1032,10 +1087,11 @@ function render(time) {
   ctx.save();
   ctx.translate(-camX, -camY);
 
-  // Floor (wooden floorboards in Level 1, cold stone in Level 2, dark tower tiles in Level 3)
-  ctx.strokeStyle = currentLevel === 3 ? '#17121e' : currentLevel === 2 ? '#151a24' : '#121115';
+  // Floor
+  ctx.strokeStyle =
+    currentLevel === 4 ? '#1c090e' : currentLevel === 3 ? '#17121e' : currentLevel === 2 ? '#151a24' : '#121115';
   ctx.lineWidth = 1;
-  const gridStep = currentLevel === 3 ? 72 : currentLevel === 2 ? 80 : 64;
+  const gridStep = currentLevel === 4 ? 64 : currentLevel === 3 ? 72 : currentLevel === 2 ? 80 : 64;
   for (let x = 0; x < WORLD_W; x += gridStep) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
@@ -1049,10 +1105,18 @@ function render(time) {
     ctx.stroke();
   }
 
-  const activeRugs = currentLevel === 3 ? level3Rugs : currentLevel === 2 ? level2Rugs : rugs;
+  const activeRugs =
+    currentLevel === 4 ? level4Rugs : currentLevel === 3 ? level3Rugs : currentLevel === 2 ? level2Rugs : rugs;
   const activeFurniture =
-    currentLevel === 3 ? level3Furniture : currentLevel === 2 ? level2Furniture : furniture;
-  const activeClocks = currentLevel === 3 ? level3Clocks : currentLevel === 2 ? level2Clocks : clocks;
+    currentLevel === 4
+      ? level4Furniture
+      : currentLevel === 3
+        ? level3Furniture
+        : currentLevel === 2
+          ? level2Furniture
+          : furniture;
+  const activeClocks =
+    currentLevel === 4 ? level4Clocks : currentLevel === 3 ? level3Clocks : currentLevel === 2 ? level2Clocks : clocks;
 
   // Worn rugs
   for (const r of activeRugs) {
@@ -1296,8 +1360,8 @@ function render(time) {
   if (!masterClock.modalOpen) {
     if (currentLevel === 1 && !masterClock.solved && Math.hypot(player.x - masterClock.x, player.y - masterClock.y) < 70) {
       promptClock = { x: masterClock.x, y: masterClock.y, label: 'Press E to inspect Master Clock' };
-    } else if (currentLevel === 2 || currentLevel === 3) {
-      const list = currentLevel === 3 ? level3Clocks : level2Clocks;
+    } else if (currentLevel >= 2) {
+      const list = currentLevel === 4 ? level4Clocks : currentLevel === 3 ? level3Clocks : level2Clocks;
       const c = list.find((clk) => !clk.solved && Math.hypot(player.x - clk.x, player.y - clk.y) < 70);
       if (c) promptClock = { x: c.x, y: c.y, label: `Press E to inspect ${c.name}` };
     }
