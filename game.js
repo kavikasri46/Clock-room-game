@@ -401,12 +401,14 @@ const level4Clocks = [
   { name: 'Fourth Clock', x: 1230, y: 880, size: 24, hour: 12, minute: 0, targetHour: 12, targetMinute: 0, clue: 'Fourth clock 12:00.', solved: false },
 ];
 
-// Moving Obstacles (Phase 9: Clockwork Gears / Pendulum Blades)
+// Moving Obstacles & Hazards (Phase 9 & 19: Clockwork Gears / Pendulum Blades)
 const movingObstacles = [
-  { x: 420, y: 380, radius: 18, vx: 110, vy: 0, minX: 340, maxX: 520, minY: 380, maxY: 380 },
-  { x: 700, y: 500, radius: 20, vx: 0, vy: 120, minX: 700, maxX: 700, minY: 320, maxY: 640 },
-  { x: 960, y: 460, radius: 18, vx: 125, vy: 0, minX: 890, maxX: 1040, minY: 460, maxY: 460 },
-  { x: 460, y: 860, radius: 18, vx: 105, vy: 0, minX: 340, maxX: 540, minY: 860, maxY: 860 },
+  { x: 420, y: 380, radius: 18, vx: 125, vy: 0, minX: 340, maxX: 520, minY: 380, maxY: 380 },
+  { x: 700, y: 500, radius: 20, vx: 0, vy: 135, minX: 700, maxX: 700, minY: 320, maxY: 640 },
+  { x: 960, y: 460, radius: 18, vx: 140, vy: 0, minX: 890, maxX: 1040, minY: 460, maxY: 460 },
+  { x: 460, y: 860, radius: 18, vx: 120, vy: 0, minX: 340, maxX: 540, minY: 860, maxY: 860 },
+  { x: 200, y: 600, radius: 19, vx: 0, vy: 145, minX: 200, maxX: 200, minY: 460, maxY: 740 },
+  { x: 1180, y: 340, radius: 19, vx: 135, vy: 0, minX: 1120, maxX: 1300, minY: 340, maxY: 340 },
 ];
 
 let activeClock = null;
@@ -975,11 +977,11 @@ function update(dt) {
     ctx.restore();
   }
 
-  // Unseen Threat: slowly approaches the player with racing heartbeat & footsteps (Phase 14)
+  // Unseen Threat: approaches faster with racing heartbeat & footsteps (Phase 14 & 19)
   const distToPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
-  const isChasing = distToPlayer < 450;
-  const target = player; // Always slowly creeps toward the player
-  const speed = isChasing ? enemy.chaseSpeed * 0.72 : enemy.baseSpeed * 0.58;
+  const isChasing = distToPlayer < 480;
+  const target = player; // Always creeps toward the player
+  const speed = isChasing ? enemy.chaseSpeed * 0.92 : enemy.baseSpeed * 0.78;
 
   const angleToTarget = Math.atan2(target.y - enemy.y, target.x - enemy.x);
   enemy.angle = angleToTarget;
@@ -1084,8 +1086,18 @@ function render(time) {
   const camX = Math.max(0, Math.min(WORLD_W - canvas.width, player.x - canvas.width / 2));
   const camY = Math.max(0, Math.min(WORLD_H - canvas.height, player.y - canvas.height / 2));
 
+  // Screen shake when threat is very close (Phase 19)
+  const distShake = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+  let shakeX = 0;
+  let shakeY = 0;
+  if (distShake < 220) {
+    const mag = (1 - distShake / 220) * 5;
+    shakeX = (Math.random() - 0.5) * mag * 2;
+    shakeY = (Math.random() - 0.5) * mag * 2;
+  }
+
   ctx.save();
-  ctx.translate(-camX, -camY);
+  ctx.translate(-camX + shakeX, -camY + shakeY);
 
   // Floor
   ctx.strokeStyle =
@@ -1345,8 +1357,18 @@ function render(time) {
   ctx.restore();
 
   // Floating dust motes
+  // Screen shake when threat is very close (Phase 19)
+  const distShake = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+  let shakeX = 0;
+  let shakeY = 0;
+  if (distShake < 220) {
+    const mag = (1 - distShake / 220) * 5;
+    shakeX = (Math.random() - 0.5) * mag * 2;
+    shakeY = (Math.random() - 0.5) * mag * 2;
+  }
+
   ctx.save();
-  ctx.translate(-camX, -camY);
+  ctx.translate(-camX + shakeX, -camY + shakeY);
   for (const m of dustMotes) {
     ctx.fillStyle = `rgba(210, 200, 185, ${m.alpha})`;
     ctx.beginPath();
