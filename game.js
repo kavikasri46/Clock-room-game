@@ -263,11 +263,35 @@ const level2Rugs = [
   { x: 710, y: 395, w: 190, h: 145, color: '#1b1422' },
 ];
 
-// Two clocks in the second horror room
+// Two independent interactive clocks in the second horror room (Phase 7)
 const level2Clocks = [
-  { x: 140, y: 120, size: 24 },
-  { x: 1220, y: 140, size: 24 },
+  {
+    name: 'West Clock',
+    x: 140,
+    y: 120,
+    size: 24,
+    hour: 12,
+    minute: 0,
+    targetHour: 9,
+    targetMinute: 15,
+    clue: 'West Clock: Set to 9:15.',
+    solved: false,
+  },
+  {
+    name: 'East Clock',
+    x: 1220,
+    y: 140,
+    size: 24,
+    hour: 12,
+    minute: 0,
+    targetHour: 6,
+    targetMinute: 30,
+    clue: 'East Clock: Set to 6:30.',
+    solved: false,
+  },
 ];
+
+let activeClock = null;
 
 // Floating dust motes for horror atmosphere
 const dustMotes = Array.from({ length: 65 }, () => ({
@@ -329,6 +353,12 @@ function resetGame() {
   masterClock.solved = false;
   masterClock.modalOpen = false;
   masterClock.dragging = null;
+  level2Clocks.forEach((c) => {
+    c.hour = 12;
+    c.minute = 0;
+    c.solved = false;
+  });
+  activeClock = masterClock;
   clockModal.classList.add('hidden');
   clockModal.classList.remove('active');
   if (clockClueEl) clockClueEl.innerHTML = 'Clue: <strong>Set the clock to 3:00.</strong>';
@@ -344,10 +374,13 @@ function updateHUD() {
     objectiveTextEl.textContent = 'Exit Unlocked! Reach the East Door';
   } else if (currentLevel === 1) {
     objectiveTextEl.textContent = 'Clue: Set the clock to 3:00.';
-  } else if (!masterClock.solved) {
-    objectiveTextEl.textContent = 'Level 2 Clue: Set the clock to 9:15.';
   } else {
-    objectiveTextEl.textContent = `Find ${3 - player.keysCollected} Winding Key${3 - player.keysCollected === 1 ? '' : 's'}`;
+    const solvedCount = level2Clocks.filter((c) => c.solved).length;
+    if (solvedCount < 2) {
+      objectiveTextEl.textContent = `Level 2: Solve both clocks (${solvedCount}/2) — 9:15 & 6:30`;
+    } else {
+      objectiveTextEl.textContent = `Find ${3 - player.keysCollected} Winding Key${3 - player.keysCollected === 1 ? '' : 's'}`;
+    }
   }
 }
 
@@ -374,8 +407,9 @@ function initClockTicks() {
 initClockTicks();
 
 function renderInteractiveClock() {
-  const hourAngle = (((masterClock.hour % 12) + masterClock.minute / 60) * 30 - 90) * (Math.PI / 180);
-  const minAngle = (masterClock.minute * 6 - 90) * (Math.PI / 180);
+  const target = activeClock || masterClock;
+  const hourAngle = (((target.hour % 12) + target.minute / 60) * 30 - 90) * (Math.PI / 180);
+  const minAngle = (target.minute * 6 - 90) * (Math.PI / 180);
 
   hourHandEl.setAttribute('x2', 120 + Math.cos(hourAngle) * 56);
   hourHandEl.setAttribute('y2', 120 + Math.sin(hourAngle) * 56);
@@ -383,35 +417,29 @@ function renderInteractiveClock() {
   minuteHandEl.setAttribute('x2', 120 + Math.cos(minAngle) * 82);
   minuteHandEl.setAttribute('y2', 120 + Math.sin(minAngle) * 82);
 
-  const hh = String(masterClock.hour).padStart(2, '0');
-  const mm = String(masterClock.minute).padStart(2, '0');
+  const hh = String(target.hour).padStart(2, '0');
+  const mm = String(target.minute).padStart(2, '0');
   clockReadoutEl.textContent = `${hh}:${mm}`;
 }
 
 function checkMasterClockSolved() {
-  if (
-    !masterClock.solved &&
-    masterClock.hour === masterClock.targetHour &&
-    masterClock.minute === masterClock.targetMinute
-  ) {
+  const target = activeClock || masterClock;
+  if (!target.solved && target.hour === target.targetHour && target.minute === target.targetMinute) {
     audio.playPickup();
+    target.solved = true;
+
     if (currentLevel === 1) {
       // Unlock Level 2
       currentLevel = 2;
-      masterClock.hour = 12;
-      masterClock.minute = 0;
-      masterClock.targetHour = 9;
-      masterClock.targetMinute = 15;
       enemy.baseSpeed = 115;
       enemy.chaseSpeed = 155;
-      if (clockClueEl) clockClueEl.innerHTML = 'Level 2 Clue: <strong>Set the clock to 9:15.</strong>';
       updateHUD();
       setTimeout(() => {
         toggleClockModal(false);
       }, 550);
     } else {
-      masterClock.solved = true;
-      if (player.keysCollected >= 3) {
+      const allSolved = level2Clocks.every((c) => c.solved);
+      if (allSolved && player.keysCollected >= 3) {
         exitDoor.unlocked = true;
       }
       updateHUD();
@@ -422,9 +450,14 @@ function checkMasterClockSolved() {
   }
 }
 
-function toggleClockModal(open) {
+function toggleClockModal(open, clockObj = null) {
   masterClock.modalOpen = open;
   if (open) {
+    activeClock = clockObj || masterClock;
+    if (clockClueEl) {
+      const clueText = activeClock.clue || 'Set the clock to 3:00.';
+      clockClueEl.innerHTML = `Clue: <strong>${clueText}</strong>`;
+    }
     clockModal.classList.remove('hidden');
     clockModal.classList.add('active');
     renderInteractiveClock();
@@ -436,45 +469,51 @@ function toggleClockModal(open) {
 }
 
 hourPrevBtn.addEventListener('click', () => {
-  if (masterClock.solved) return;
-  masterClock.hour = masterClock.hour === 1 ? 12 : masterClock.hour - 1;
+  const target = activeClock || masterClock;
+  if (target.solved) return;
+  target.hour = target.hour === 1 ? 12 : target.hour - 1;
   audio.playClick();
   renderInteractiveClock();
   checkMasterClockSolved();
 });
 
 hourNextBtn.addEventListener('click', () => {
-  if (masterClock.solved) return;
-  masterClock.hour = masterClock.hour === 12 ? 1 : masterClock.hour + 1;
+  const target = activeClock || masterClock;
+  if (target.solved) return;
+  target.hour = target.hour === 12 ? 1 : target.hour + 1;
   audio.playClick();
   renderInteractiveClock();
   checkMasterClockSolved();
 });
 
 minPrevBtn.addEventListener('click', () => {
-  if (masterClock.solved) return;
-  masterClock.minute = (masterClock.minute - 5 + 60) % 60;
+  const target = activeClock || masterClock;
+  if (target.solved) return;
+  target.minute = (target.minute - 5 + 60) % 60;
   audio.playClick();
   renderInteractiveClock();
   checkMasterClockSolved();
 });
 
 minNextBtn.addEventListener('click', () => {
-  if (masterClock.solved) return;
-  masterClock.minute = (masterClock.minute + 5) % 60;
+  const target = activeClock || masterClock;
+  if (target.solved) return;
+  target.minute = (target.minute + 5) % 60;
   audio.playClick();
   renderInteractiveClock();
   checkMasterClockSolved();
 });
 
 hourHandEl.addEventListener('mousedown', (e) => {
-  if (masterClock.solved) return;
+  const target = activeClock || masterClock;
+  if (target.solved) return;
   e.stopPropagation();
   masterClock.dragging = 'hour';
 });
 
 minuteHandEl.addEventListener('mousedown', (e) => {
-  if (masterClock.solved) return;
+  const target = activeClock || masterClock;
+  if (target.solved) return;
   e.stopPropagation();
   masterClock.dragging = 'minute';
 });
@@ -484,7 +523,8 @@ window.addEventListener('mouseup', () => {
 });
 
 interactiveClock.addEventListener('mousemove', (e) => {
-  if (!masterClock.dragging || masterClock.solved) return;
+  const target = activeClock || masterClock;
+  if (!masterClock.dragging || target.solved) return;
   const rect = interactiveClock.getBoundingClientRect();
   const cx = rect.left + rect.width / 2;
   const cy = rect.top + rect.height / 2;
@@ -493,14 +533,14 @@ interactiveClock.addEventListener('mousemove', (e) => {
 
   if (masterClock.dragging === 'hour') {
     const newHour = Math.round(deg / 30) % 12 || 12;
-    if (newHour !== masterClock.hour) {
-      masterClock.hour = newHour;
+    if (newHour !== target.hour) {
+      target.hour = newHour;
       audio.playClick();
     }
   } else if (masterClock.dragging === 'minute') {
     const newMin = (Math.round(deg / 30) * 5) % 60;
-    if (newMin !== masterClock.minute) {
-      masterClock.minute = newMin;
+    if (newMin !== target.minute) {
+      target.minute = newMin;
       audio.playClick();
     }
   }
@@ -527,8 +567,17 @@ window.addEventListener('keydown', (e) => {
     } else if (k === 'e') {
       if (masterClock.modalOpen) {
         toggleClockModal(false);
-      } else if (Math.hypot(player.x - masterClock.x, player.y - masterClock.y) < 70) {
-        toggleClockModal(true);
+      } else if (currentLevel === 1) {
+        if (Math.hypot(player.x - masterClock.x, player.y - masterClock.y) < 70) {
+          toggleClockModal(true, masterClock);
+        }
+      } else {
+        const nearbyClock = level2Clocks.find(
+          (c) => !c.solved && Math.hypot(player.x - c.x, player.y - c.y) < 70
+        );
+        if (nearbyClock) {
+          toggleClockModal(true, nearbyClock);
+        }
       }
     } else if (k === 'escape' && masterClock.modalOpen) {
       toggleClockModal(false);
@@ -664,7 +713,7 @@ function update(dt) {
       key.collected = true;
       player.keysCollected += 1;
       audio.playPickup();
-      if (player.keysCollected >= 3 && masterClock.solved) {
+      if (player.keysCollected >= 3 && currentLevel === 2 && level2Clocks.every((c) => c.solved)) {
         exitDoor.unlocked = true;
       }
       updateHUD();
@@ -973,17 +1022,26 @@ function render(time) {
   }
   ctx.restore();
 
-  // Interaction prompt for Master Clock
-  if (!masterClock.solved && !masterClock.modalOpen && Math.hypot(player.x - masterClock.x, player.y - masterClock.y) < 70) {
+  // Interaction prompt for interactive clocks
+  let promptClock = null;
+  if (!masterClock.modalOpen) {
+    if (currentLevel === 1 && !masterClock.solved && Math.hypot(player.x - masterClock.x, player.y - masterClock.y) < 70) {
+      promptClock = { x: masterClock.x, y: masterClock.y, label: 'Press E to inspect Master Clock' };
+    } else if (currentLevel === 2) {
+      const c = level2Clocks.find((clk) => !clk.solved && Math.hypot(player.x - clk.x, player.y - clk.y) < 70);
+      if (c) promptClock = { x: c.x, y: c.y, label: `Press E to inspect ${c.name}` };
+    }
+  }
+  if (promptClock) {
     ctx.save();
     ctx.font = '600 13px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(10, 10, 12, 0.85)';
-    ctx.fillRect(masterClock.x - camX - 110, masterClock.y - camY - 54, 220, 26);
+    ctx.fillRect(promptClock.x - camX - 115, promptClock.y - camY - 54, 230, 26);
     ctx.strokeStyle = '#d4a857';
-    ctx.strokeRect(masterClock.x - camX - 110, masterClock.y - camY - 54, 220, 26);
+    ctx.strokeRect(promptClock.x - camX - 115, promptClock.y - camY - 54, 230, 26);
     ctx.fillStyle = '#e6dccb';
-    ctx.fillText('Press E to inspect Master Clock', masterClock.x - camX, masterClock.y - camY - 37);
+    ctx.fillText(promptClock.label, promptClock.x - camX, promptClock.y - camY - 37);
     ctx.restore();
   }
 
