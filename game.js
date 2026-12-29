@@ -153,8 +153,11 @@ const mouse = { x: 0, y: 0, worldX: 0, worldY: 0 };
 const player = {
   x: 160,
   y: 160,
+  vx: 0,
+  vy: 0,
   radius: 14,
-  speed: 175,
+  speed: 190,
+  accel: 14,
   angle: 0,
   flashlightOn: true,
   battery: 100,
@@ -248,6 +251,8 @@ const exitDoor = { x: 1340, y: 460, w: 32, h: 88, unlocked: false };
 function resetGame() {
   player.x = 140;
   player.y = 140;
+  player.vx = 0;
+  player.vy = 0;
   player.angle = 0;
   player.flashlightOn = true;
   player.battery = 100;
@@ -372,7 +377,7 @@ function update(dt) {
     audio.playTick(tickParity);
   }
 
-  // Player movement
+  // Smooth player movement (WASD / Arrow keys)
   let mx = 0;
   let my = 0;
   if (keysPressed['w'] || keysPressed['arrowup']) my -= 1;
@@ -382,10 +387,24 @@ function update(dt) {
 
   if (mx !== 0 || my !== 0) {
     const len = Math.hypot(mx, my);
-    mx = (mx / len) * player.speed * dt;
-    my = (my / len) * player.speed * dt;
-    moveWithCollisions(player, mx, my);
+    mx /= len;
+    my /= len;
   }
+
+  const targetVx = mx * player.speed;
+  const targetVy = my * player.speed;
+  const blend = Math.min(1, player.accel * dt);
+  player.vx += (targetVx - player.vx) * blend;
+  player.vy += (targetVy - player.vy) * blend;
+
+  if (Math.abs(player.vx) > 0.5 || Math.abs(player.vy) > 0.5) {
+    moveWithCollisions(player, player.vx * dt, player.vy * dt);
+  }
+
+  // Keep player strictly inside room boundaries
+  const wallPad = 28 + player.radius;
+  player.x = Math.max(wallPad, Math.min(WORLD_W - wallPad, player.x));
+  player.y = Math.max(wallPad, Math.min(WORLD_H - wallPad, player.y));
 
   // Camera offset
   const camX = Math.max(0, Math.min(WORLD_W - canvas.width, player.x - canvas.width / 2));
