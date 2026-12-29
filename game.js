@@ -263,30 +263,30 @@ const level2Rugs = [
   { x: 710, y: 395, w: 190, h: 145, color: '#1b1422' },
 ];
 
-// Two independent interactive clocks in the second horror room (Phase 7)
+// Two independent interactive clocks in the second horror room (Phase 7 & 8)
 const level2Clocks = [
   {
-    name: 'West Clock',
+    name: 'First Clock',
     x: 140,
     y: 120,
     size: 24,
     hour: 12,
     minute: 0,
-    targetHour: 9,
-    targetMinute: 15,
-    clue: 'West Clock: Set to 9:15.',
+    targetHour: 6,
+    targetMinute: 0,
+    clue: 'First clock 6:00.',
     solved: false,
   },
   {
-    name: 'East Clock',
+    name: 'Second Clock',
     x: 1220,
     y: 140,
     size: 24,
     hour: 12,
     minute: 0,
-    targetHour: 6,
-    targetMinute: 30,
-    clue: 'East Clock: Set to 6:30.',
+    targetHour: 9,
+    targetMinute: 0,
+    clue: 'Second clock: 9:00.',
     solved: false,
   },
 ];
@@ -373,11 +373,11 @@ function updateHUD() {
   if (exitDoor.unlocked) {
     objectiveTextEl.textContent = 'Exit Unlocked! Reach the East Door';
   } else if (currentLevel === 1) {
-    objectiveTextEl.textContent = 'Clue: Set the clock to 3:00.';
+    objectiveTextEl.textContent = 'Clue: Set the clock to 3:00. (Press E near clock)';
   } else {
     const solvedCount = level2Clocks.filter((c) => c.solved).length;
     if (solvedCount < 2) {
-      objectiveTextEl.textContent = `Level 2: Solve both clocks (${solvedCount}/2) — 9:15 & 6:30`;
+      objectiveTextEl.textContent = `First clock 6:00. | Second clock: 9:00. (${solvedCount}/2 solved — Press E)`;
     } else {
       objectiveTextEl.textContent = `Find ${3 - player.keysCollected} Winding Key${3 - player.keysCollected === 1 ? '' : 's'}`;
     }
