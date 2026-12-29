@@ -200,14 +200,46 @@ const walls = [
   { x: 868, y: 760, w: 212, h: 28 },
 ];
 
-// Decorative grandfather clocks
-const clocks = [
-  { x: 120, y: 60 },
-  { x: 690, y: 230 },
-  { x: 1250, y: 80 },
-  { x: 420, y: 920 },
-  { x: 1260, y: 920 },
+// Abandoned Furniture (acts as obstacles + visual detail)
+const furniture = [
+  { type: 'table', x: 120, y: 360, w: 96, h: 56 },
+  { type: 'chair', x: 148, y: 426, w: 32, h: 32 },
+  { type: 'bookshelf', x: 316, y: 42, w: 120, h: 34 },
+  { type: 'desk', x: 640, y: 240, w: 110, h: 54 },
+  { type: 'chair', x: 678, y: 304, w: 34, h: 34 },
+  { type: 'bookshelf', x: 876, y: 196, w: 36, h: 130 },
+  { type: 'table', x: 660, y: 680, w: 100, h: 60 },
+  { type: 'armchair', x: 390, y: 830, w: 52, h: 52 },
+  { type: 'table', x: 1150, y: 240, w: 88, h: 52 },
+  { type: 'bookshelf', x: 1140, y: 640, w: 130, h: 36 },
 ];
+
+// Worn rugs on the floorboards
+const rugs = [
+  { x: 95, y: 335, w: 150, h: 140, color: '#261214' },
+  { x: 620, y: 220, w: 150, h: 130, color: '#1b1e26' },
+  { x: 360, y: 810, w: 120, h: 95, color: '#261912' },
+];
+
+// Old Grandfather Clocks (with animated hands)
+const clocks = [
+  { x: 70, y: 70, size: 22 },
+  { x: 695, y: 220, size: 20 },
+  { x: 1250, y: 75, size: 22 },
+  { x: 420, y: 935, size: 20 },
+  { x: 1260, y: 930, size: 22 },
+  { x: 340, y: 540, size: 18 },
+];
+
+// Floating dust motes for horror atmosphere
+const dustMotes = Array.from({ length: 65 }, () => ({
+  x: Math.random() * WORLD_W,
+  y: Math.random() * WORLD_H,
+  r: 0.8 + Math.random() * 1.8,
+  vx: (Math.random() - 0.5) * 10,
+  vy: -4 - Math.random() * 8,
+  alpha: 0.15 + Math.random() * 0.35,
+}));
 
 // 3 Winding Keys to collect
 let collectibles = [];
@@ -302,15 +334,16 @@ function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
 }
 
 function moveWithCollisions(entity, dx, dy) {
+  const obstacles = [...walls, ...furniture];
   entity.x += dx;
-  for (const w of walls) {
+  for (const w of obstacles) {
     if (circleRectCollide(entity.x, entity.y, entity.radius, w.x, w.y, w.w, w.h)) {
       entity.x -= dx;
       break;
     }
   }
   entity.y += dy;
-  for (const w of walls) {
+  for (const w of obstacles) {
     if (circleRectCollide(entity.x, entity.y, entity.radius, w.x, w.y, w.w, w.h)) {
       entity.y -= dy;
       break;
@@ -321,6 +354,15 @@ function moveWithCollisions(entity, dx, dy) {
 // --- Update ---
 function update(dt) {
   if (gameState !== 'PLAYING') return;
+
+  // Dust motes drift
+  for (const m of dustMotes) {
+    m.x += m.vx * dt;
+    m.y += m.vy * dt;
+    if (m.y < 0) m.y = WORLD_H;
+    if (m.x < 0) m.x = WORLD_W;
+    if (m.x > WORLD_W) m.x = 0;
+  }
 
   // Clock tick sound every 1s
   audio.tickTimer += dt;
@@ -495,24 +537,77 @@ function render(time) {
     ctx.stroke();
   }
 
-  // Grandfather clocks
+  // Worn rugs
+  for (const r of rugs) {
+    ctx.fillStyle = r.color;
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = 'rgba(130, 100, 70, 0.22)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(r.x + 6, r.y + 6, r.w - 12, r.h - 12);
+  }
+
+  // Abandoned Furniture
+  for (const f of furniture) {
+    ctx.fillStyle = '#241914';
+    ctx.fillRect(f.x, f.y, f.w, f.h);
+    ctx.strokeStyle = '#3d2b22';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(f.x, f.y, f.w, f.h);
+
+    if (f.type === 'bookshelf') {
+      ctx.fillStyle = '#18100c';
+      ctx.fillRect(f.x + 4, f.y + 4, f.w - 8, f.h - 8);
+    } else if (f.type === 'armchair') {
+      ctx.fillStyle = '#361717';
+      ctx.fillRect(f.x + 6, f.y + 6, f.w - 12, f.h - 12);
+    } else if (f.type === 'table' || f.type === 'desk') {
+      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+      ctx.beginPath();
+      ctx.moveTo(f.x + 4, f.y + f.h / 2);
+      ctx.lineTo(f.x + f.w - 4, f.y + f.h / 2);
+      ctx.stroke();
+    }
+  }
+
+  // Old Grandfather Clocks (with animated hands)
   for (const c of clocks) {
-    ctx.fillStyle = '#241a14';
-    ctx.fillRect(c.x - 16, c.y - 16, 32, 32);
+    const s = c.size;
+    ctx.fillStyle = '#211610';
+    ctx.fillRect(c.x - s, c.y - s, s * 2, s * 2);
     ctx.strokeStyle = '#5c4632';
-    ctx.strokeRect(c.x - 16, c.y - 16, 32, 32);
-    ctx.fillStyle = '#c8b89a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(c.x - s, c.y - s, s * 2, s * 2);
+
+    // Clock face
+    ctx.fillStyle = '#cfc2aa';
     ctx.beginPath();
-    ctx.arc(c.x, c.y, 7, 0, Math.PI * 2);
+    ctx.arc(c.x, c.y, s * 0.55, 0, Math.PI * 2);
     ctx.fill();
+
+    // Animated clock hands
+    const secAngle = (time * 0.002) % (Math.PI * 2);
+    const minAngle = (time * 0.0002) % (Math.PI * 2);
+    ctx.strokeStyle = '#1a1410';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(c.x, c.y);
+    ctx.lineTo(c.x + Math.cos(secAngle) * (s * 0.42), c.y + Math.sin(secAngle) * (s * 0.42));
+    ctx.moveTo(c.x, c.y);
+    ctx.lineTo(c.x + Math.cos(minAngle) * (s * 0.3), c.y + Math.sin(minAngle) * (s * 0.3));
+    ctx.stroke();
   }
 
   // Exit Door
-  ctx.fillStyle = exitDoor.unlocked ? '#2e6b3e' : '#4a1818';
+  ctx.fillStyle = exitDoor.unlocked ? '#1f4a2a' : '#381212';
   ctx.fillRect(exitDoor.x, exitDoor.y, exitDoor.w, exitDoor.h);
   ctx.strokeStyle = exitDoor.unlocked ? '#7be094' : '#8b1e1e';
   ctx.lineWidth = 2;
   ctx.strokeRect(exitDoor.x, exitDoor.y, exitDoor.w, exitDoor.h);
+  // Door lock plate
+  ctx.fillStyle = exitDoor.unlocked ? '#7be094' : '#d4a857';
+  ctx.beginPath();
+  ctx.arc(exitDoor.x + 8, exitDoor.y + exitDoor.h / 2, 4, 0, Math.PI * 2);
+  ctx.fill();
 
   // Collectibles (Winding Keys)
   for (const key of collectibles) {
@@ -594,6 +689,17 @@ function render(time) {
   ctx.fill('evenodd');
   ctx.restore();
 
+  // Floating dust motes
+  ctx.save();
+  ctx.translate(-camX, -camY);
+  for (const m of dustMotes) {
+    ctx.fillStyle = `rgba(210, 200, 185, ${m.alpha})`;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
   // Enemy eyes pierce the darkness slightly when nearby
   const distToPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
   if (distToPlayer < 420) {
@@ -608,6 +714,23 @@ function render(time) {
     ctx.arc(8, 5, 2.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+
+    // Subtle blood-red horror vignette when stalker is close
+    const danger = Math.max(0, 1 - distToPlayer / 320) * 0.35;
+    if (danger > 0) {
+      const grad = ctx.createRadialGradient(
+        canvas.width / 2,
+        canvas.height / 2,
+        canvas.height * 0.25,
+        canvas.width / 2,
+        canvas.height / 2,
+        canvas.width * 0.7
+      );
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, `rgba(120, 10, 10, ${danger})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
   }
 }
 
