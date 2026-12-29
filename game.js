@@ -1382,25 +1382,33 @@ function render(time) {
   const px = player.x - camX;
   const py = player.y - camY;
 
-  ctx.save();
-  ctx.fillStyle = 'rgba(3, 3, 5, 0.94)';
-  ctx.beginPath();
-  ctx.rect(0, 0, canvas.width, canvas.height);
-
-  // Subtle ambient circle around player
-  ctx.moveTo(px, py);
-  ctx.arc(px, py, 70, 0, Math.PI * 2, true);
-
-  // Flashlight cone
+  // Warm flashlight cone glow
   if (player.flashlightOn && player.battery > 0) {
-    const flicker = player.battery < 20 && Math.random() < 0.2 ? 0.5 : 1;
-    const coneLen = 360 * flicker;
-    const spread = 0.44;
+    const flicker = player.battery < 20 && Math.random() < 0.2 ? 0.55 : 1;
+    const coneLen = 380 * flicker;
+    const spread = 0.46;
+    const beamGrad = ctx.createRadialGradient(px, py, 10, px, py, coneLen);
+    beamGrad.addColorStop(0, 'rgba(255, 225, 160, 0.28)');
+    beamGrad.addColorStop(0.6, 'rgba(255, 200, 120, 0.10)');
+    beamGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.save();
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
     ctx.moveTo(px, py);
     ctx.arc(px, py, coneLen, player.angle - spread, player.angle + spread, false);
     ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
-  ctx.fill('evenodd');
+
+  // Smooth radial darkness vignette (keeps player & immediate surroundings clearly visible)
+  ctx.save();
+  const darkGrad = ctx.createRadialGradient(px, py, 95, px, py, 460);
+  darkGrad.addColorStop(0, 'rgba(3, 3, 5, 0)');
+  darkGrad.addColorStop(0.55, 'rgba(3, 3, 5, 0.52)');
+  darkGrad.addColorStop(1, 'rgba(3, 3, 5, 0.90)');
+  ctx.fillStyle = darkGrad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.restore();
 
   // Floating dust motes
