@@ -291,6 +291,39 @@ const level2Clocks = [
   },
 ];
 
+// Level 3: Dark Haunted Clock Tower (Phase 11)
+const level3Furniture = [
+  { type: 'bookshelf', x: 180, y: 60, w: 160, h: 36 },
+  { type: 'table', x: 160, y: 340, w: 110, h: 60 },
+  { type: 'armchair', x: 420, y: 260, w: 56, h: 56 },
+  { type: 'desk', x: 660, y: 440, w: 140, h: 64 },
+  { type: 'chair', x: 710, y: 516, w: 36, h: 36 },
+  { type: 'bookshelf', x: 940, y: 120, w: 40, h: 170 },
+  { type: 'table', x: 960, y: 660, w: 120, h: 60 },
+  { type: 'armchair', x: 360, y: 820, w: 56, h: 56 },
+];
+
+const level3Rugs = [
+  { x: 135, y: 315, w: 160, h: 110, color: '#221118' },
+  { x: 635, y: 415, w: 190, h: 145, color: '#1c1224' },
+];
+
+// Three clocks in the Haunted Clock Tower
+const level3Clocks = [
+  { name: 'Tower Clock I', x: 110, y: 110, size: 24 },
+  { name: 'Tower Clock II', x: 700, y: 120, size: 26 },
+  { name: 'Tower Clock III', x: 1230, y: 860, size: 24 },
+];
+
+// Spooky candle sconces for atmospheric lighting in Level 3
+const towerSconces = [
+  { x: 280, y: 160 },
+  { x: 560, y: 320 },
+  { x: 840, y: 280 },
+  { x: 1080, y: 520 },
+  { x: 420, y: 760 },
+];
+
 // Moving Obstacles (Phase 9: Clockwork Gears / Pendulum Blades)
 const movingObstacles = [
   { x: 420, y: 380, radius: 18, vx: 110, vy: 0, minX: 340, maxX: 520, minY: 380, maxY: 380 },
@@ -641,7 +674,8 @@ function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
 }
 
 function moveWithCollisions(entity, dx, dy) {
-  const activeFurniture = currentLevel === 2 ? level2Furniture : furniture;
+  const activeFurniture =
+    currentLevel === 3 ? level3Furniture : currentLevel === 2 ? level2Furniture : furniture;
   const obstacles = [...walls, ...activeFurniture];
   entity.x += dx;
   for (const w of obstacles) {
@@ -888,7 +922,7 @@ function render(time) {
     return;
   }
 
-  ctx.fillStyle = currentLevel === 2 ? '#0b0d12' : '#09090c';
+  ctx.fillStyle = currentLevel === 3 ? '#07060b' : currentLevel === 2 ? '#0b0d12' : '#09090c';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const camX = Math.max(0, Math.min(WORLD_W - canvas.width, player.x - canvas.width / 2));
@@ -897,10 +931,10 @@ function render(time) {
   ctx.save();
   ctx.translate(-camX, -camY);
 
-  // Floor (wooden floorboards in Level 1, cold stone tiles in Level 2)
-  ctx.strokeStyle = currentLevel === 2 ? '#151a24' : '#121115';
+  // Floor (wooden floorboards in Level 1, cold stone in Level 2, dark tower tiles in Level 3)
+  ctx.strokeStyle = currentLevel === 3 ? '#17121e' : currentLevel === 2 ? '#151a24' : '#121115';
   ctx.lineWidth = 1;
-  const gridStep = currentLevel === 2 ? 80 : 64;
+  const gridStep = currentLevel === 3 ? 72 : currentLevel === 2 ? 80 : 64;
   for (let x = 0; x < WORLD_W; x += gridStep) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
@@ -914,9 +948,10 @@ function render(time) {
     ctx.stroke();
   }
 
-  const activeRugs = currentLevel === 2 ? level2Rugs : rugs;
-  const activeFurniture = currentLevel === 2 ? level2Furniture : furniture;
-  const activeClocks = currentLevel === 2 ? level2Clocks : clocks;
+  const activeRugs = currentLevel === 3 ? level3Rugs : currentLevel === 2 ? level2Rugs : rugs;
+  const activeFurniture =
+    currentLevel === 3 ? level3Furniture : currentLevel === 2 ? level2Furniture : furniture;
+  const activeClocks = currentLevel === 3 ? level3Clocks : currentLevel === 2 ? level2Clocks : clocks;
 
   // Worn rugs
   for (const r of activeRugs) {
@@ -990,6 +1025,41 @@ function render(time) {
   ctx.arc(masterClock.x, masterClock.y, masterClock.size * 0.62, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+
+  // Spooky Decorations & Atmospheric Candlelight in Level 3 (Haunted Clock Tower)
+  if (currentLevel === 3) {
+    // Corner cobwebs
+    ctx.save();
+    ctx.strokeStyle = 'rgba(200, 195, 210, 0.16)';
+    ctx.lineWidth = 1;
+    const corners = [
+      [28, 28, 1, 1],
+      [WORLD_W - 28, 28, -1, 1],
+      [28, WORLD_H - 28, 1, -1],
+      [WORLD_W - 28, WORLD_H - 28, -1, -1],
+    ];
+    for (const [cx, cy, sx, sy] of corners) {
+      for (let i = 1; i <= 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + sy * i * 18);
+        ctx.lineTo(cx + sx * i * 18, cy);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Flickering candle sconces
+    for (const s of towerSconces) {
+      const flicker = 0.85 + Math.sin(time * 0.012 + s.x) * 0.15;
+      const glow = ctx.createRadialGradient(s.x, s.y, 2, s.x, s.y, 75 * flicker);
+      glow.addColorStop(0, 'rgba(255, 160, 60, 0.35)');
+      glow.addColorStop(1, 'rgba(255, 100, 30, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 75 * flicker, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
   // Exit Door
   ctx.fillStyle = exitDoor.unlocked ? '#1f4a2a' : '#381212';
