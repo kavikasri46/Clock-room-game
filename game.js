@@ -308,11 +308,44 @@ const level3Rugs = [
   { x: 635, y: 415, w: 190, h: 145, color: '#1c1224' },
 ];
 
-// Three clocks in the Haunted Clock Tower
+// Three independent interactive clocks in the Haunted Clock Tower (Phase 11 & 12)
 const level3Clocks = [
-  { name: 'Tower Clock I', x: 110, y: 110, size: 24 },
-  { name: 'Tower Clock II', x: 700, y: 120, size: 26 },
-  { name: 'Tower Clock III', x: 1230, y: 860, size: 24 },
+  {
+    name: 'Tower Clock I',
+    x: 110,
+    y: 110,
+    size: 24,
+    hour: 12,
+    minute: 0,
+    targetHour: 1,
+    targetMinute: 30,
+    clue: 'Tower Clock I: Set to 1:30.',
+    solved: false,
+  },
+  {
+    name: 'Tower Clock II',
+    x: 700,
+    y: 120,
+    size: 26,
+    hour: 12,
+    minute: 0,
+    targetHour: 5,
+    targetMinute: 0,
+    clue: 'Tower Clock II: Set to 5:00.',
+    solved: false,
+  },
+  {
+    name: 'Tower Clock III',
+    x: 1230,
+    y: 860,
+    size: 24,
+    hour: 12,
+    minute: 0,
+    targetHour: 11,
+    targetMinute: 45,
+    clue: 'Tower Clock III: Set to 11:45.',
+    solved: false,
+  },
 ];
 
 // Spooky candle sconces for atmospheric lighting in Level 3
@@ -399,6 +432,11 @@ function resetGame() {
     c.minute = 0;
     c.solved = false;
   });
+  level3Clocks.forEach((c) => {
+    c.hour = 12;
+    c.minute = 0;
+    c.solved = false;
+  });
   activeClock = masterClock;
   clockModal.classList.add('hidden');
   clockModal.classList.remove('active');
@@ -412,15 +450,15 @@ function updateHUD() {
   batteryFillEl.style.width = `${Math.max(0, player.battery)}%`;
   if (levelBadgeEl) levelBadgeEl.textContent = `LEVEL ${currentLevel}`;
   if (exitDoor.unlocked) {
-    objectiveTextEl.textContent =
-      currentLevel === 3
-        ? 'Both clocks solved! Level 3 Unlocked — Reach the East Exit!'
-        : 'Exit Unlocked! Reach the East Door';
+    objectiveTextEl.textContent = 'Exit Unlocked! Reach the East Exit Door!';
   } else if (currentLevel === 1) {
     objectiveTextEl.textContent = 'Clue: Set the clock to 3:00. (Press E near clock)';
-  } else {
+  } else if (currentLevel === 2) {
     const solvedCount = level2Clocks.filter((c) => c.solved).length;
     objectiveTextEl.textContent = `First clock 6:00. | Second clock: 9:00. (${solvedCount}/2 solved — Press E)`;
+  } else {
+    const solvedCount = level3Clocks.filter((c) => c.solved).length;
+    objectiveTextEl.textContent = `Level 3 Tower Clocks: ${solvedCount}/3 solved (Press E near each clock)`;
   }
 }
 
@@ -480,11 +518,11 @@ function checkMasterClockSolved() {
       setTimeout(() => {
         toggleClockModal(false);
       }, 750);
-    } else {
+    } else if (currentLevel === 2) {
       const allSolved = level2Clocks.every((c) => c.solved);
       if (allSolved) {
         currentLevel = 3;
-        exitDoor.unlocked = true;
+        exitDoor.unlocked = false;
         enemy.baseSpeed = 128;
         enemy.chaseSpeed = 168;
         if (clockClueEl) {
@@ -492,6 +530,20 @@ function checkMasterClockSolved() {
         }
       } else if (clockClueEl) {
         clockClueEl.innerHTML = '<span style="color:#7be094">Correct! Solve the remaining clock.</span>';
+      }
+      updateHUD();
+      setTimeout(() => {
+        toggleClockModal(false);
+      }, 750);
+    } else {
+      const allSolved = level3Clocks.every((c) => c.solved);
+      if (allSolved) {
+        exitDoor.unlocked = true;
+        if (clockClueEl) {
+          clockClueEl.innerHTML = '<span style="color:#7be094">All 3 Tower Clocks solved! Exit Unlocked!</span>';
+        }
+      } else if (clockClueEl) {
+        clockClueEl.innerHTML = '<span style="color:#7be094">Correct! Solve the remaining Tower Clocks.</span>';
       }
       updateHUD();
       setTimeout(() => {
@@ -623,7 +675,8 @@ window.addEventListener('keydown', (e) => {
           toggleClockModal(true, masterClock);
         }
       } else {
-        const nearbyClock = level2Clocks.find(
+        const list = currentLevel === 3 ? level3Clocks : level2Clocks;
+        const nearbyClock = list.find(
           (c) => !c.solved && Math.hypot(player.x - c.x, player.y - c.y) < 70
         );
         if (nearbyClock) {
@@ -1195,8 +1248,9 @@ function render(time) {
   if (!masterClock.modalOpen) {
     if (currentLevel === 1 && !masterClock.solved && Math.hypot(player.x - masterClock.x, player.y - masterClock.y) < 70) {
       promptClock = { x: masterClock.x, y: masterClock.y, label: 'Press E to inspect Master Clock' };
-    } else if (currentLevel === 2) {
-      const c = level2Clocks.find((clk) => !clk.solved && Math.hypot(player.x - clk.x, player.y - clk.y) < 70);
+    } else if (currentLevel === 2 || currentLevel === 3) {
+      const list = currentLevel === 3 ? level3Clocks : level2Clocks;
+      const c = list.find((clk) => !clk.solved && Math.hypot(player.x - clk.x, player.y - clk.y) < 70);
       if (c) promptClock = { x: c.x, y: c.y, label: `Press E to inspect ${c.name}` };
     }
   }
