@@ -32,6 +32,7 @@ class HorrorAudio {
     this.droneOsc = null;
     this.tickTimer = 0;
     this.heartbeatTimer = 0;
+    this.footstepTimer = 0;
   }
 
   init() {
@@ -98,6 +99,24 @@ class HorrorAudio {
     gain.connect(this.ctx.destination);
     osc.start(now);
     osc.stop(now + 0.18);
+  }
+
+  playFootstep(intensity = 0.5) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(95, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + 0.08);
+
+    gain.gain.setValueAtTime(0.14 * intensity, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
   }
 
   playPickup() {
@@ -879,28 +898,31 @@ function update(dt) {
     ctx.restore();
   }
 
-  // Enemy AI (The Clockwork Stalker)
+  // Unseen Threat: slowly approaches the player with racing heartbeat & footsteps (Phase 14)
   const distToPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
-  const isChasing = distToPlayer < 340;
-  const target = isChasing ? player : enemy.patrolPoints[enemy.patrolIndex];
-  const speed = isChasing ? enemy.chaseSpeed : enemy.baseSpeed;
+  const isChasing = distToPlayer < 450;
+  const target = player; // Always slowly creeps toward the player
+  const speed = isChasing ? enemy.chaseSpeed * 0.72 : enemy.baseSpeed * 0.58;
 
   const angleToTarget = Math.atan2(target.y - enemy.y, target.x - enemy.x);
   enemy.angle = angleToTarget;
   moveWithCollisions(enemy, Math.cos(angleToTarget) * speed * dt, Math.sin(angleToTarget) * speed * dt);
 
-  if (!isChasing && Math.hypot(target.x - enemy.x, target.y - enemy.y) < 20) {
-    enemy.patrolIndex = (enemy.patrolIndex + 1) % enemy.patrolPoints.length;
-  }
-
-  // Proximity heartbeat
-  if (distToPlayer < 360) {
-    const intensity = 1 - distToPlayer / 360;
-    const interval = Math.max(0.32, 0.9 - intensity * 0.55);
+  // Proximity racing heartbeat & approaching footsteps
+  if (distToPlayer < 460) {
+    const intensity = Math.max(0.1, 1 - distToPlayer / 460);
+    const hbInterval = Math.max(0.28, 0.95 - intensity * 0.65);
     audio.heartbeatTimer += dt;
-    if (audio.heartbeatTimer >= interval) {
+    if (audio.heartbeatTimer >= hbInterval) {
       audio.heartbeatTimer = 0;
       audio.playHeartbeat(intensity);
+    }
+
+    const stepInterval = Math.max(0.32, 1.05 - intensity * 0.7);
+    audio.footstepTimer += dt;
+    if (audio.footstepTimer >= stepInterval) {
+      audio.footstepTimer = 0;
+      audio.playFootstep(intensity);
     }
   }
 
@@ -1293,9 +1315,9 @@ function render(time) {
     ctx.restore();
   }
 
-  // Enemy eyes pierce the darkness slightly when nearby
+  // Enemy eyes pierce the darkness only when very close (unseen threat)
   const distToPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
-  if (distToPlayer < 420) {
+  if (distToPlayer < 190) {
     const ex = enemy.x - camX;
     const ey = enemy.y - camY;
     ctx.save();
