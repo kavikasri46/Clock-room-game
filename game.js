@@ -12,6 +12,16 @@ const batteryFillEl = document.getElementById('batteryFill');
 const objectiveTextEl = document.getElementById('objectiveText');
 const endTitleEl = document.getElementById('endTitle');
 const endSubtitleEl = document.getElementById('endSubtitle');
+const clockModal = document.getElementById('clockModal');
+const interactiveClock = document.getElementById('interactiveClock');
+const clockTicksEl = document.getElementById('clockTicks');
+const hourHandEl = document.getElementById('hourHand');
+const minuteHandEl = document.getElementById('minuteHand');
+const clockReadoutEl = document.getElementById('clockReadout');
+const hourPrevBtn = document.getElementById('hourPrev');
+const hourNextBtn = document.getElementById('hourNext');
+const minPrevBtn = document.getElementById('minPrev');
+const minNextBtn = document.getElementById('minNext');
 
 // --- Web Audio API Procedural Horror Soundscape ---
 class HorrorAudio {
@@ -248,6 +258,20 @@ const dustMotes = Array.from({ length: 65 }, () => ({
 let collectibles = [];
 const exitDoor = { x: 1340, y: 460, w: 32, h: 88, unlocked: false };
 
+// Interactive Master Clock (Phase 4)
+const masterClock = {
+  x: 1180,
+  y: 495,
+  size: 26,
+  hour: 12,
+  minute: 0,
+  targetHour: 3,
+  targetMinute: 15,
+  solved: false,
+  modalOpen: false,
+  dragging: null, // 'hour' | 'minute' | null
+};
+
 function resetGame() {
   player.x = 140;
   player.y = 140;
@@ -269,6 +293,14 @@ function resetGame() {
   ];
 
   exitDoor.unlocked = false;
+  masterClock.hour = 12;
+  masterClock.minute = 0;
+  masterClock.solved = false;
+  masterClock.modalOpen = false;
+  masterClock.dragging = null;
+  clockModal.classList.add('hidden');
+  clockModal.classList.remove('active');
+  renderInteractiveClock();
   updateHUD();
 }
 
@@ -277,10 +309,155 @@ function updateHUD() {
   batteryFillEl.style.width = `${Math.max(0, player.battery)}%`;
   if (exitDoor.unlocked) {
     objectiveTextEl.textContent = 'Exit Unlocked! Reach the East Door';
+  } else if (player.keysCollected >= 3 && !masterClock.solved) {
+    objectiveTextEl.textContent = 'Set the Master Clock to 03:15';
+  } else if (!masterClock.solved) {
+    objectiveTextEl.textContent = `Find ${3 - player.keysCollected} Keys & Set Master Clock`;
   } else {
     objectiveTextEl.textContent = `Find ${3 - player.keysCollected} Winding Key${3 - player.keysCollected === 1 ? '' : 's'}`;
   }
 }
+
+// --- Interactive Master Clock Logic (Phase 4) ---
+function initClockTicks() {
+  if (!clockTicksEl) return;
+  clockTicksEl.innerHTML = '';
+  for (let i = 0; i < 12; i++) {
+    const angle = ((i * 30 - 90) * Math.PI) / 180;
+    const x1 = 120 + Math.cos(angle) * 84;
+    const y1 = 120 + Math.sin(angle) * 84;
+    const x2 = 120 + Math.cos(angle) * 94;
+    const y2 = 120 + Math.sin(angle) * 94;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', x1);
+    line.setAttribute('y1', y1);
+    line.setAttribute('x2', x2);
+    line.setAttribute('y2', y2);
+    line.setAttribute('stroke', i % 3 === 0 ? '#d4a857' : '#6b6359');
+    line.setAttribute('stroke-width', i % 3 === 0 ? '3' : '1.5');
+    clockTicksEl.appendChild(line);
+  }
+}
+initClockTicks();
+
+function renderInteractiveClock() {
+  const hourAngle = (((masterClock.hour % 12) + masterClock.minute / 60) * 30 - 90) * (Math.PI / 180);
+  const minAngle = (masterClock.minute * 6 - 90) * (Math.PI / 180);
+
+  hourHandEl.setAttribute('x2', 120 + Math.cos(hourAngle) * 56);
+  hourHandEl.setAttribute('y2', 120 + Math.sin(hourAngle) * 56);
+
+  minuteHandEl.setAttribute('x2', 120 + Math.cos(minAngle) * 82);
+  minuteHandEl.setAttribute('y2', 120 + Math.sin(minAngle) * 82);
+
+  const hh = String(masterClock.hour).padStart(2, '0');
+  const mm = String(masterClock.minute).padStart(2, '0');
+  clockReadoutEl.textContent = `${hh}:${mm}`;
+}
+
+function checkMasterClockSolved() {
+  if (
+    !masterClock.solved &&
+    masterClock.hour === masterClock.targetHour &&
+    masterClock.minute === masterClock.targetMinute
+  ) {
+    masterClock.solved = true;
+    audio.playPickup();
+    if (player.keysCollected >= 3) {
+      exitDoor.unlocked = true;
+    }
+    updateHUD();
+    setTimeout(() => {
+      toggleClockModal(false);
+    }, 550);
+  }
+}
+
+function toggleClockModal(open) {
+  masterClock.modalOpen = open;
+  if (open) {
+    clockModal.classList.remove('hidden');
+    clockModal.classList.add('active');
+    renderInteractiveClock();
+  } else {
+    masterClock.dragging = null;
+    clockModal.classList.remove('active');
+    clockModal.classList.add('hidden');
+  }
+}
+
+hourPrevBtn.addEventListener('click', () => {
+  if (masterClock.solved) return;
+  masterClock.hour = masterClock.hour === 1 ? 12 : masterClock.hour - 1;
+  audio.playClick();
+  renderInteractiveClock();
+  checkMasterClockSolved();
+});
+
+hourNextBtn.addEventListener('click', () => {
+  if (masterClock.solved) return;
+  masterClock.hour = masterClock.hour === 12 ? 1 : masterClock.hour + 1;
+  audio.playClick();
+  renderInteractiveClock();
+  checkMasterClockSolved();
+});
+
+minPrevBtn.addEventListener('click', () => {
+  if (masterClock.solved) return;
+  masterClock.minute = (masterClock.minute - 5 + 60) % 60;
+  audio.playClick();
+  renderInteractiveClock();
+  checkMasterClockSolved();
+});
+
+minNextBtn.addEventListener('click', () => {
+  if (masterClock.solved) return;
+  masterClock.minute = (masterClock.minute + 5) % 60;
+  audio.playClick();
+  renderInteractiveClock();
+  checkMasterClockSolved();
+});
+
+hourHandEl.addEventListener('mousedown', (e) => {
+  if (masterClock.solved) return;
+  e.stopPropagation();
+  masterClock.dragging = 'hour';
+});
+
+minuteHandEl.addEventListener('mousedown', (e) => {
+  if (masterClock.solved) return;
+  e.stopPropagation();
+  masterClock.dragging = 'minute';
+});
+
+window.addEventListener('mouseup', () => {
+  masterClock.dragging = null;
+});
+
+interactiveClock.addEventListener('mousemove', (e) => {
+  if (!masterClock.dragging || masterClock.solved) return;
+  const rect = interactiveClock.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let deg = (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI + 90;
+  if (deg < 0) deg += 360;
+
+  if (masterClock.dragging === 'hour') {
+    const newHour = Math.round(deg / 30) % 12 || 12;
+    if (newHour !== masterClock.hour) {
+      masterClock.hour = newHour;
+      audio.playClick();
+    }
+  } else if (masterClock.dragging === 'minute') {
+    const newMin = (Math.round(deg / 30) * 5) % 60;
+    if (newMin !== masterClock.minute) {
+      masterClock.minute = newMin;
+      audio.playClick();
+    }
+  }
+  renderInteractiveClock();
+  checkMasterClockSolved();
+});
 
 // --- Resize ---
 function resize() {
@@ -292,11 +469,20 @@ resize();
 
 // --- Input ---
 window.addEventListener('keydown', (e) => {
-  keysPressed[e.key.toLowerCase()] = true;
-  if (e.key.toLowerCase() === 'f' && gameState === 'PLAYING') {
-    if (player.battery > 0) {
+  const k = e.key.toLowerCase();
+  keysPressed[k] = true;
+  if (gameState === 'PLAYING') {
+    if (k === 'f' && !masterClock.modalOpen && player.battery > 0) {
       player.flashlightOn = !player.flashlightOn;
       audio.playClick();
+    } else if (k === 'e') {
+      if (masterClock.modalOpen) {
+        toggleClockModal(false);
+      } else if (Math.hypot(player.x - masterClock.x, player.y - masterClock.y) < 70) {
+        toggleClockModal(true);
+      }
+    } else if (k === 'escape' && masterClock.modalOpen) {
+      toggleClockModal(false);
     }
   }
 });
@@ -358,7 +544,7 @@ function moveWithCollisions(entity, dx, dy) {
 
 // --- Update ---
 function update(dt) {
-  if (gameState !== 'PLAYING') return;
+  if (gameState !== 'PLAYING' || masterClock.modalOpen) return;
 
   // Dust motes drift
   for (const m of dustMotes) {
@@ -428,7 +614,7 @@ function update(dt) {
       key.collected = true;
       player.keysCollected += 1;
       audio.playPickup();
-      if (player.keysCollected >= 3) {
+      if (player.keysCollected >= 3 && masterClock.solved) {
         exitDoor.unlocked = true;
       }
       updateHUD();
@@ -616,6 +802,19 @@ function render(time) {
     ctx.stroke();
   }
 
+  // Master Clock (Interactive Puzzle)
+  ctx.save();
+  ctx.fillStyle = masterClock.solved ? '#1e3324' : '#2b1614';
+  ctx.fillRect(masterClock.x - masterClock.size, masterClock.y - masterClock.size, masterClock.size * 2, masterClock.size * 2);
+  ctx.strokeStyle = masterClock.solved ? '#7be094' : '#d4a857';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(masterClock.x - masterClock.size, masterClock.y - masterClock.size, masterClock.size * 2, masterClock.size * 2);
+  ctx.fillStyle = '#e6dccb';
+  ctx.beginPath();
+  ctx.arc(masterClock.x, masterClock.y, masterClock.size * 0.62, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
   // Exit Door
   ctx.fillStyle = exitDoor.unlocked ? '#1f4a2a' : '#381212';
   ctx.fillRect(exitDoor.x, exitDoor.y, exitDoor.w, exitDoor.h);
@@ -718,6 +917,20 @@ function render(time) {
     ctx.fill();
   }
   ctx.restore();
+
+  // Interaction prompt for Master Clock
+  if (!masterClock.solved && !masterClock.modalOpen && Math.hypot(player.x - masterClock.x, player.y - masterClock.y) < 70) {
+    ctx.save();
+    ctx.font = '600 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(10, 10, 12, 0.85)';
+    ctx.fillRect(masterClock.x - camX - 110, masterClock.y - camY - 54, 220, 26);
+    ctx.strokeStyle = '#d4a857';
+    ctx.strokeRect(masterClock.x - camX - 110, masterClock.y - camY - 54, 220, 26);
+    ctx.fillStyle = '#e6dccb';
+    ctx.fillText('Press E to inspect Master Clock', masterClock.x - camX, masterClock.y - camY - 37);
+    ctx.restore();
+  }
 
   // Enemy eyes pierce the darkness slightly when nearby
   const distToPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);

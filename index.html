@@ -57,6 +57,44 @@
       </div>
     </div>
 
+    <!-- Interactive Clock Puzzle Modal -->
+    <div id="clockModal" class="overlay hidden">
+      <div class="clock-modal-card">
+        <h2 class="clock-modal-title">THE MASTER CLOCK</h2>
+        <p id="clockClue" class="clock-clue">Set the hands to <strong>03:15</strong> to unseal the lock.</p>
+
+        <div class="interactive-clock-wrap">
+          <svg id="interactiveClock" viewBox="0 0 240 240" class="interactive-clock-svg">
+            <circle cx="120" cy="120" r="110" fill="#120f0d" stroke="#5c4632" stroke-width="6" />
+            <circle cx="120" cy="120" r="100" fill="#1a1512" stroke="#8b1e1e" stroke-width="1.5" />
+            <g id="clockTicks"></g>
+            <!-- Hour Hand -->
+            <line id="hourHand" x1="120" y1="120" x2="120" y2="62" stroke="#d4a857" stroke-width="6" stroke-linecap="round" class="clock-hand" />
+            <!-- Minute Hand -->
+            <line id="minuteHand" x1="120" y1="120" x2="120" y2="36" stroke="#e6dccb" stroke-width="3.5" stroke-linecap="round" class="clock-hand" />
+            <circle cx="120" cy="120" r="7" fill="#8b1e1e" stroke="#d4a857" stroke-width="2" />
+          </svg>
+        </div>
+
+        <div id="clockReadout" class="clock-readout">12:00</div>
+
+        <div class="clock-controls">
+          <div class="hand-control">
+            <span>HOUR</span>
+            <button id="hourPrev" type="button" class="mini-btn">&minus;</button>
+            <button id="hourNext" type="button" class="mini-btn">+</button>
+          </div>
+          <div class="hand-control">
+            <span>MINUTE</span>
+            <button id="minPrev" type="button" class="mini-btn">&minus;</button>
+            <button id="minNext" type="button" class="mini-btn">+</button>
+          </div>
+        </div>
+
+        <p class="clock-hint">Drag either hand or use the buttons. Press <strong>E</strong> or <strong>Esc</strong> to close.</p>
+      </div>
+    </div>
+
     <!-- Game Over / Victory Screen -->
     <div id="endScreen" class="overlay hidden">
       <div class="vignette"></div>
