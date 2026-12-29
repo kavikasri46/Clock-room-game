@@ -291,6 +291,14 @@ const level2Clocks = [
   },
 ];
 
+// Moving Obstacles (Phase 9: Clockwork Gears / Pendulum Blades)
+const movingObstacles = [
+  { x: 420, y: 380, radius: 18, vx: 110, vy: 0, minX: 340, maxX: 520, minY: 380, maxY: 380 },
+  { x: 700, y: 500, radius: 20, vx: 0, vy: 120, minX: 700, maxX: 700, minY: 320, maxY: 640 },
+  { x: 960, y: 460, radius: 18, vx: 125, vy: 0, minX: 890, maxX: 1040, minY: 460, maxY: 460 },
+  { x: 460, y: 860, radius: 18, vx: 105, vy: 0, minX: 340, maxX: 540, minY: 860, maxY: 860 },
+];
+
 let activeClock = null;
 
 // Floating dust motes for horror atmosphere
@@ -691,6 +699,34 @@ function update(dt) {
   player.x = Math.max(wallPad, Math.min(WORLD_W - wallPad, player.x));
   player.y = Math.max(wallPad, Math.min(WORLD_H - wallPad, player.y));
 
+  // Moving Obstacles update & collision detection (Phase 9)
+  for (const obs of movingObstacles) {
+    obs.x += obs.vx * dt;
+    obs.y += obs.vy * dt;
+    if (obs.x < obs.minX || obs.x > obs.maxX) {
+      obs.vx *= -1;
+      obs.x = Math.max(obs.minX, Math.min(obs.maxX, obs.x));
+    }
+    if (obs.y < obs.minY || obs.y > obs.maxY) {
+      obs.vy *= -1;
+      obs.y = Math.max(obs.minY, Math.min(obs.maxY, obs.y));
+    }
+
+    const dx = player.x - obs.x;
+    const dy = player.y - obs.y;
+    const dist = Math.hypot(dx, dy);
+    const minDist = player.radius + obs.radius;
+    if (dist < minDist && dist > 0) {
+      const overlap = minDist - dist;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      player.x += nx * overlap;
+      player.y += ny * overlap;
+      player.vx = nx * 160;
+      player.vy = ny * 160;
+    }
+  }
+
   // Camera offset
   const camX = Math.max(0, Math.min(WORLD_W - canvas.width, player.x - canvas.width / 2));
   const camY = Math.max(0, Math.min(WORLD_H - canvas.height, player.y - canvas.height / 2));
@@ -718,6 +754,32 @@ function update(dt) {
       }
       updateHUD();
     }
+  }
+
+  // Moving Obstacles (Spinning Clockwork Gears)
+  for (const obs of movingObstacles) {
+    ctx.save();
+    ctx.translate(obs.x, obs.y);
+    ctx.rotate(time * 0.004);
+    ctx.fillStyle = '#2e2218';
+    ctx.beginPath();
+    ctx.arc(0, 0, obs.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#8b1e1e';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Gear teeth
+    ctx.strokeStyle = '#d4a857';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (obs.radius - 6), Math.sin(a) * (obs.radius - 6));
+      ctx.lineTo(Math.cos(a) * (obs.radius + 4), Math.sin(a) * (obs.radius + 4));
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // Enemy AI (The Clockwork Stalker)
@@ -953,6 +1015,32 @@ function render(time) {
     ctx.strokeRect(w.x, w.y, w.w, w.h);
   }
 
+  // Moving Obstacles (Spinning Clockwork Gears)
+  for (const obs of movingObstacles) {
+    ctx.save();
+    ctx.translate(obs.x, obs.y);
+    ctx.rotate(time * 0.004);
+    ctx.fillStyle = '#2e2218';
+    ctx.beginPath();
+    ctx.arc(0, 0, obs.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#8b1e1e';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Gear teeth
+    ctx.strokeStyle = '#d4a857';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (obs.radius - 6), Math.sin(a) * (obs.radius - 6));
+      ctx.lineTo(Math.cos(a) * (obs.radius + 4), Math.sin(a) * (obs.radius + 4));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // Enemy
   ctx.save();
   ctx.translate(enemy.x, enemy.y);
@@ -1042,6 +1130,32 @@ function render(time) {
     ctx.strokeRect(promptClock.x - camX - 115, promptClock.y - camY - 54, 230, 26);
     ctx.fillStyle = '#e6dccb';
     ctx.fillText(promptClock.label, promptClock.x - camX, promptClock.y - camY - 37);
+    ctx.restore();
+  }
+
+  // Moving Obstacles (Spinning Clockwork Gears)
+  for (const obs of movingObstacles) {
+    ctx.save();
+    ctx.translate(obs.x, obs.y);
+    ctx.rotate(time * 0.004);
+    ctx.fillStyle = '#2e2218';
+    ctx.beginPath();
+    ctx.arc(0, 0, obs.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#8b1e1e';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Gear teeth
+    ctx.strokeStyle = '#d4a857';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (obs.radius - 6), Math.sin(a) * (obs.radius - 6));
+      ctx.lineTo(Math.cos(a) * (obs.radius + 4), Math.sin(a) * (obs.radius + 4));
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
