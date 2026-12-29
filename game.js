@@ -393,12 +393,12 @@ const level4Rugs = [
   { x: 655, y: 455, w: 190, h: 145, color: '#240812' },
 ];
 
-// Four independent interactive clocks in the Final Haunted Clock Chamber
+// Four independent interactive clocks in the Final Haunted Clock Chamber (Phase 16, 17 & 18)
 const level4Clocks = [
-  { name: 'North-West Clock', x: 110, y: 110, size: 24, hour: 12, minute: 0, targetHour: 1, targetMinute: 0, clue: 'NW Clock: Set to 1:00.', solved: false },
-  { name: 'North-East Clock', x: 1230, y: 110, size: 24, hour: 12, minute: 0, targetHour: 5, targetMinute: 0, clue: 'NE Clock: Set to 5:00.', solved: false },
-  { name: 'South-West Clock', x: 110, y: 880, size: 24, hour: 12, minute: 0, targetHour: 7, targetMinute: 0, clue: 'SW Clock: Set to 7:00.', solved: false },
-  { name: 'South-East Clock', x: 1230, y: 880, size: 24, hour: 12, minute: 0, targetHour: 10, targetMinute: 0, clue: 'SE Clock: Set to 10:00.', solved: false },
+  { name: 'First Clock', x: 110, y: 110, size: 24, hour: 12, minute: 0, targetHour: 3, targetMinute: 0, clue: 'First clock 3:00.', solved: false },
+  { name: 'Second Clock', x: 1230, y: 110, size: 24, hour: 12, minute: 0, targetHour: 6, targetMinute: 0, clue: 'Second clock 6:00.', solved: false },
+  { name: 'Third Clock', x: 110, y: 880, size: 24, hour: 12, minute: 0, targetHour: 9, targetMinute: 0, clue: 'Third clock 9:00.', solved: false },
+  { name: 'Fourth Clock', x: 1230, y: 880, size: 24, hour: 12, minute: 0, targetHour: 12, targetMinute: 0, clue: 'Fourth clock 12:00.', solved: false },
 ];
 
 // Moving Obstacles (Phase 9: Clockwork Gears / Pendulum Blades)
@@ -517,7 +517,7 @@ function updateHUD() {
     objectiveTextEl.textContent = `First clock 2:00. | Second clock 4:00. | Third clock 8:00. (${solvedCount}/3 solved)`;
   } else {
     const solvedCount = level4Clocks.filter((c) => c.solved).length;
-    objectiveTextEl.textContent = `FINAL CHAMBER: Solve all 4 clocks (${solvedCount}/4) to unlock Exit!`;
+    objectiveTextEl.textContent = `1st: 3:00 | 2nd: 6:00 | 3rd: 9:00 | 4th: 12:00 (${solvedCount}/4 solved)`;
   }
 }
 
