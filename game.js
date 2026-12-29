@@ -66,6 +66,21 @@ class HorrorAudio {
     gain.connect(this.ctx.destination);
     osc.start();
     this.droneOsc = osc;
+
+    // Subtle eerie background music pad (detuned low fifth)
+    const pad1 = this.ctx.createOscillator();
+    const pad2 = this.ctx.createOscillator();
+    const padGain = this.ctx.createGain();
+    pad1.type = 'sine';
+    pad2.type = 'sine';
+    pad1.frequency.value = 55;
+    pad2.frequency.value = 82.41;
+    padGain.gain.value = 0.035;
+    pad1.connect(padGain);
+    pad2.connect(padGain);
+    padGain.connect(this.ctx.destination);
+    pad1.start();
+    pad2.start();
   }
 
   playTick(isTock = false) {
@@ -179,6 +194,8 @@ let lastTime = 0;
 let tickParity = false;
 let timeLeft = 180; // 3:00 countdown timer (Phase 15)
 let score = 0; // Scoring system across all 4 levels (Phase 21)
+let levelBannerText = '';
+let levelBannerTimer = 0;
 
 const WORLD_W = 1400;
 const WORLD_H = 1000;
@@ -469,6 +486,8 @@ function resetGame() {
   currentLevel = 1;
   timeLeft = 180;
   score = 0;
+  levelBannerText = 'LEVEL 1 — THE CLOCK ROOM';
+  levelBannerTimer = 2.5;
   enemy.baseSpeed = 102;
   enemy.chaseSpeed = 142;
   masterClock.hour = 12;
@@ -579,6 +598,8 @@ function checkMasterClockSolved() {
     if (currentLevel === 1) {
       // Unlock Level 2
       currentLevel = 2;
+      levelBannerText = 'LEVEL 2 — THE CRYPT';
+      levelBannerTimer = 2.5;
       enemy.baseSpeed = 115;
       enemy.chaseSpeed = 155;
       if (clockClueEl) {
@@ -592,6 +613,8 @@ function checkMasterClockSolved() {
       const allSolved = level2Clocks.every((c) => c.solved);
       if (allSolved) {
         currentLevel = 3;
+        levelBannerText = 'LEVEL 3 — HAUNTED CLOCK TOWER';
+        levelBannerTimer = 2.5;
         exitDoor.unlocked = false;
         enemy.baseSpeed = 128;
         enemy.chaseSpeed = 168;
@@ -609,6 +632,8 @@ function checkMasterClockSolved() {
       const allSolved = level3Clocks.every((c) => c.solved);
       if (allSolved) {
         currentLevel = 4;
+        levelBannerText = 'LEVEL 4 — FINAL CLOCK CHAMBER';
+        levelBannerTimer = 2.5;
         exitDoor.unlocked = false;
         enemy.baseSpeed = 138;
         enemy.chaseSpeed = 178;
@@ -854,6 +879,7 @@ function update(dt) {
   if (gameState !== 'PLAYING') return;
 
   // Countdown timer (Phase 15)
+  if (levelBannerTimer > 0) levelBannerTimer = Math.max(0, levelBannerTimer - dt);
   timeLeft -= dt;
   if (timeLeft <= 0) {
     timeLeft = 0;
@@ -1469,6 +1495,18 @@ function render(time) {
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
+  }
+  // Level Transition Banner Animation (Phase 25)
+  if (levelBannerTimer > 0) {
+    const alpha = Math.min(1, levelBannerTimer);
+    ctx.save();
+    ctx.font = '700 24px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = `rgba(230, 220, 203, ${alpha})`;
+    ctx.shadowColor = 'rgba(139, 30, 30, 0.85)';
+    ctx.shadowBlur = 14;
+    ctx.fillText(levelBannerText, canvas.width / 2, 110);
+    ctx.restore();
   }
 }
 
