@@ -1401,12 +1401,12 @@ function render(time) {
     ctx.restore();
   }
 
-  // Smooth radial darkness vignette (keeps player & immediate surroundings clearly visible)
+  // Soft edge vignette (white theme — keeps clocks & room clearly visible)
   ctx.save();
-  const darkGrad = ctx.createRadialGradient(px, py, 95, px, py, 460);
-  darkGrad.addColorStop(0, 'rgba(3, 3, 5, 0)');
-  darkGrad.addColorStop(0.55, 'rgba(3, 3, 5, 0.52)');
-  darkGrad.addColorStop(1, 'rgba(3, 3, 5, 0.90)');
+  const darkGrad = ctx.createRadialGradient(px, py, 160, px, py, 560);
+  darkGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  darkGrad.addColorStop(0.7, 'rgba(0, 0, 0, 0.08)');
+  darkGrad.addColorStop(1, 'rgba(0, 0, 0, 0.28)');
   ctx.fillStyle = darkGrad;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.restore();
