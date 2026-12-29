@@ -308,42 +308,42 @@ const level3Rugs = [
   { x: 635, y: 415, w: 190, h: 145, color: '#1c1224' },
 ];
 
-// Three independent interactive clocks in the Haunted Clock Tower (Phase 11 & 12)
+// Three independent interactive clocks in the Haunted Clock Tower (Phase 11, 12 & 13)
 const level3Clocks = [
   {
-    name: 'Tower Clock I',
+    name: 'First Clock',
     x: 110,
     y: 110,
     size: 24,
     hour: 12,
     minute: 0,
-    targetHour: 1,
-    targetMinute: 30,
-    clue: 'Tower Clock I: Set to 1:30.',
+    targetHour: 2,
+    targetMinute: 0,
+    clue: 'First clock 2:00.',
     solved: false,
   },
   {
-    name: 'Tower Clock II',
+    name: 'Second Clock',
     x: 700,
     y: 120,
     size: 26,
     hour: 12,
     minute: 0,
-    targetHour: 5,
+    targetHour: 4,
     targetMinute: 0,
-    clue: 'Tower Clock II: Set to 5:00.',
+    clue: 'Second clock 4:00.',
     solved: false,
   },
   {
-    name: 'Tower Clock III',
+    name: 'Third Clock',
     x: 1230,
     y: 860,
     size: 24,
     hour: 12,
     minute: 0,
-    targetHour: 11,
-    targetMinute: 45,
-    clue: 'Tower Clock III: Set to 11:45.',
+    targetHour: 8,
+    targetMinute: 0,
+    clue: 'Third clock 8:00.',
     solved: false,
   },
 ];
@@ -458,7 +458,7 @@ function updateHUD() {
     objectiveTextEl.textContent = `First clock 6:00. | Second clock: 9:00. (${solvedCount}/2 solved — Press E)`;
   } else {
     const solvedCount = level3Clocks.filter((c) => c.solved).length;
-    objectiveTextEl.textContent = `Level 3 Tower Clocks: ${solvedCount}/3 solved (Press E near each clock)`;
+    objectiveTextEl.textContent = `First clock 2:00. | Second clock 4:00. | Third clock 8:00. (${solvedCount}/3 solved)`;
   }
 }
 
