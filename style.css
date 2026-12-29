@@ -146,6 +146,25 @@ body {
   transform: translateY(0);
 }
 
+.end-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.secondary-btn {
+  background: linear-gradient(180deg, #1a1816 0%, #0d0c0b 100%);
+  border-color: #5c4632;
+  box-shadow: 0 0 16px rgba(0, 0, 0, 0.5);
+}
+
+.secondary-btn:hover {
+  border-color: #d4a857;
+  background: linear-gradient(180deg, #2a241f 0%, #14110e 100%);
+  box-shadow: 0 0 24px rgba(212, 168, 87, 0.35);
+}
+
 .controls-hint {
   margin-top: 2.4rem;
   display: flex;

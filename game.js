@@ -7,6 +7,7 @@ const endScreen = document.getElementById('endScreen');
 const hud = document.getElementById('hud');
 const playBtn = document.getElementById('playBtn');
 const restartBtn = document.getElementById('restartBtn');
+const mainMenuBtn = document.getElementById('mainMenuBtn');
 const keysCountEl = document.getElementById('keysCount');
 const scoreValueEl = document.getElementById('scoreValue');
 const timerValueEl = document.getElementById('timerValue');
@@ -801,6 +802,16 @@ restartBtn.addEventListener('click', () => {
   endScreen.classList.remove('active');
   endScreen.classList.add('hidden');
   hud.classList.remove('hidden');
+});
+
+mainMenuBtn.addEventListener('click', () => {
+  resetGame();
+  gameState = 'START';
+  endScreen.classList.remove('active');
+  endScreen.classList.add('hidden');
+  hud.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+  startScreen.classList.add('active');
 });
 
 // --- Collision Helpers ---
