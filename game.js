@@ -379,16 +379,15 @@ function updateHUD() {
   batteryFillEl.style.width = `${Math.max(0, player.battery)}%`;
   if (levelBadgeEl) levelBadgeEl.textContent = `LEVEL ${currentLevel}`;
   if (exitDoor.unlocked) {
-    objectiveTextEl.textContent = 'Exit Unlocked! Reach the East Door';
+    objectiveTextEl.textContent =
+      currentLevel === 3
+        ? 'Both clocks solved! Level 3 Unlocked — Reach the East Exit!'
+        : 'Exit Unlocked! Reach the East Door';
   } else if (currentLevel === 1) {
     objectiveTextEl.textContent = 'Clue: Set the clock to 3:00. (Press E near clock)';
   } else {
     const solvedCount = level2Clocks.filter((c) => c.solved).length;
-    if (solvedCount < 2) {
-      objectiveTextEl.textContent = `First clock 6:00. | Second clock: 9:00. (${solvedCount}/2 solved — Press E)`;
-    } else {
-      objectiveTextEl.textContent = `Find ${3 - player.keysCollected} Winding Key${3 - player.keysCollected === 1 ? '' : 's'}`;
-    }
+    objectiveTextEl.textContent = `First clock 6:00. | Second clock: 9:00. (${solvedCount}/2 solved — Press E)`;
   }
 }
 
@@ -441,19 +440,30 @@ function checkMasterClockSolved() {
       currentLevel = 2;
       enemy.baseSpeed = 115;
       enemy.chaseSpeed = 155;
-      updateHUD();
-      setTimeout(() => {
-        toggleClockModal(false);
-      }, 550);
-    } else {
-      const allSolved = level2Clocks.every((c) => c.solved);
-      if (allSolved && player.keysCollected >= 3) {
-        exitDoor.unlocked = true;
+      if (clockClueEl) {
+        clockClueEl.innerHTML = '<span style="color:#7be094">Correct! Level 2 Unlocked.</span>';
       }
       updateHUD();
       setTimeout(() => {
         toggleClockModal(false);
-      }, 550);
+      }, 750);
+    } else {
+      const allSolved = level2Clocks.every((c) => c.solved);
+      if (allSolved) {
+        currentLevel = 3;
+        exitDoor.unlocked = true;
+        enemy.baseSpeed = 128;
+        enemy.chaseSpeed = 168;
+        if (clockClueEl) {
+          clockClueEl.innerHTML = '<span style="color:#7be094">Both clocks solved! Level 3 Unlocked!</span>';
+        }
+      } else if (clockClueEl) {
+        clockClueEl.innerHTML = '<span style="color:#7be094">Correct! Solve the remaining clock.</span>';
+      }
+      updateHUD();
+      setTimeout(() => {
+        toggleClockModal(false);
+      }, 750);
     }
   }
 }
