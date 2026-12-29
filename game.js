@@ -246,6 +246,29 @@ const clocks = [
   { x: 340, y: 540, size: 18 },
 ];
 
+// Level 2: Second Horror Room (Crypt / Stone Chamber)
+const level2Furniture = [
+  { type: 'table', x: 180, y: 260, w: 120, h: 64 },
+  { type: 'bookshelf', x: 420, y: 60, w: 150, h: 36 },
+  { type: 'armchair', x: 460, y: 380, w: 56, h: 56 },
+  { type: 'desk', x: 740, y: 420, w: 130, h: 60 },
+  { type: 'chair', x: 785, y: 492, w: 36, h: 36 },
+  { type: 'bookshelf', x: 960, y: 260, w: 40, h: 160 },
+  { type: 'table', x: 360, y: 700, w: 140, h: 64 },
+  { type: 'armchair', x: 1120, y: 760, w: 56, h: 56 },
+];
+
+const level2Rugs = [
+  { x: 155, y: 235, w: 170, h: 120, color: '#141a24' },
+  { x: 710, y: 395, w: 190, h: 145, color: '#1b1422' },
+];
+
+// Two clocks in the second horror room
+const level2Clocks = [
+  { x: 140, y: 120, size: 24 },
+  { x: 1220, y: 140, size: 24 },
+];
+
 // Floating dust motes for horror atmosphere
 const dustMotes = Array.from({ length: 65 }, () => ({
   x: Math.random() * WORLD_W,
@@ -551,7 +574,8 @@ function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
 }
 
 function moveWithCollisions(entity, dx, dy) {
-  const obstacles = [...walls, ...furniture];
+  const activeFurniture = currentLevel === 2 ? level2Furniture : furniture;
+  const obstacles = [...walls, ...activeFurniture];
   entity.x += dx;
   for (const w of obstacles) {
     if (circleRectCollide(entity.x, entity.y, entity.radius, w.x, w.y, w.w, w.h)) {
@@ -743,7 +767,7 @@ function render(time) {
     return;
   }
 
-  ctx.fillStyle = '#09090c';
+  ctx.fillStyle = currentLevel === 2 ? '#0b0d12' : '#09090c';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const camX = Math.max(0, Math.min(WORLD_W - canvas.width, player.x - canvas.width / 2));
@@ -752,24 +776,29 @@ function render(time) {
   ctx.save();
   ctx.translate(-camX, -camY);
 
-  // Floor floorboards
-  ctx.strokeStyle = '#121115';
+  // Floor (wooden floorboards in Level 1, cold stone tiles in Level 2)
+  ctx.strokeStyle = currentLevel === 2 ? '#151a24' : '#121115';
   ctx.lineWidth = 1;
-  for (let x = 0; x < WORLD_W; x += 64) {
+  const gridStep = currentLevel === 2 ? 80 : 64;
+  for (let x = 0; x < WORLD_W; x += gridStep) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, WORLD_H);
     ctx.stroke();
   }
-  for (let y = 0; y < WORLD_H; y += 64) {
+  for (let y = 0; y < WORLD_H; y += gridStep) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(WORLD_W, y);
     ctx.stroke();
   }
 
+  const activeRugs = currentLevel === 2 ? level2Rugs : rugs;
+  const activeFurniture = currentLevel === 2 ? level2Furniture : furniture;
+  const activeClocks = currentLevel === 2 ? level2Clocks : clocks;
+
   // Worn rugs
-  for (const r of rugs) {
+  for (const r of activeRugs) {
     ctx.fillStyle = r.color;
     ctx.fillRect(r.x, r.y, r.w, r.h);
     ctx.strokeStyle = 'rgba(130, 100, 70, 0.22)';
@@ -778,7 +807,7 @@ function render(time) {
   }
 
   // Abandoned Furniture
-  for (const f of furniture) {
+  for (const f of activeFurniture) {
     ctx.fillStyle = '#241914';
     ctx.fillRect(f.x, f.y, f.w, f.h);
     ctx.strokeStyle = '#3d2b22';
@@ -801,7 +830,7 @@ function render(time) {
   }
 
   // Old Grandfather Clocks (with animated hands)
-  for (const c of clocks) {
+  for (const c of activeClocks) {
     const s = c.size;
     ctx.fillStyle = '#211610';
     ctx.fillRect(c.x - s, c.y - s, s * 2, s * 2);
