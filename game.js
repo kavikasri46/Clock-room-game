@@ -1378,18 +1378,8 @@ function render(time) {
   ctx.restore();
 
   // Floating dust motes
-  // Screen shake when threat is very close (Phase 19)
-  const distShake = Math.hypot(player.x - enemy.x, player.y - enemy.y);
-  let shakeX = 0;
-  let shakeY = 0;
-  if (distShake < 220) {
-    const mag = (1 - distShake / 220) * 5;
-    shakeX = (Math.random() - 0.5) * mag * 2;
-    shakeY = (Math.random() - 0.5) * mag * 2;
-  }
-
   ctx.save();
-  ctx.translate(-camX + shakeX, -camY + shakeY);
+  ctx.translate(-camX, -camY);
   for (const m of dustMotes) {
     ctx.fillStyle = `rgba(210, 200, 185, ${m.alpha})`;
     ctx.beginPath();
