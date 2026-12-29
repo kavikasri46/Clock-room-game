@@ -8,6 +8,7 @@ const hud = document.getElementById('hud');
 const playBtn = document.getElementById('playBtn');
 const restartBtn = document.getElementById('restartBtn');
 const keysCountEl = document.getElementById('keysCount');
+const timerValueEl = document.getElementById('timerValue');
 const batteryFillEl = document.getElementById('batteryFill');
 const levelBadgeEl = document.getElementById('levelBadge');
 const objectiveTextEl = document.getElementById('objectiveText');
@@ -174,6 +175,7 @@ const audio = new HorrorAudio();
 let gameState = 'START'; // START | PLAYING | GAMEOVER | VICTORY
 let lastTime = 0;
 let tickParity = false;
+let timeLeft = 180; // 3:00 countdown timer (Phase 15)
 
 const WORLD_W = 1400;
 const WORLD_H = 1000;
@@ -437,6 +439,7 @@ function resetGame() {
 
   exitDoor.unlocked = false;
   currentLevel = 1;
+  timeLeft = 180;
   enemy.baseSpeed = 102;
   enemy.chaseSpeed = 142;
   masterClock.hour = 12;
@@ -466,6 +469,12 @@ function resetGame() {
 
 function updateHUD() {
   keysCountEl.textContent = `${player.keysCollected} / 3`;
+  if (timerValueEl) {
+    const mins = Math.floor(Math.max(0, timeLeft) / 60);
+    const secs = Math.floor(Math.max(0, timeLeft) % 60);
+    timerValueEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    timerValueEl.style.color = timeLeft <= 30 ? '#ff4444' : '#d8c7a8';
+  }
   batteryFillEl.style.width = `${Math.max(0, player.battery)}%`;
   if (levelBadgeEl) levelBadgeEl.textContent = `LEVEL ${currentLevel}`;
   if (exitDoor.unlocked) {
@@ -767,7 +776,21 @@ function moveWithCollisions(entity, dx, dy) {
 
 // --- Update ---
 function update(dt) {
-  if (gameState !== 'PLAYING' || masterClock.modalOpen) return;
+  if (gameState !== 'PLAYING') return;
+
+  // Countdown timer (Phase 15)
+  timeLeft -= dt;
+  if (timeLeft <= 0) {
+    timeLeft = 0;
+    updateHUD();
+    triggerEnd(false, 'Time ran out. The final chime sealed your fate.');
+    return;
+  }
+
+  if (masterClock.modalOpen) {
+    updateHUD();
+    return;
+  }
 
   // Dust motes drift
   for (const m of dustMotes) {
@@ -943,8 +966,11 @@ function update(dt) {
   updateHUD();
 }
 
-function triggerEnd(victory) {
+function triggerEnd(victory, customMessage = null) {
   gameState = victory ? 'VICTORY' : 'GAMEOVER';
+  masterClock.modalOpen = false;
+  clockModal.classList.add('hidden');
+  clockModal.classList.remove('active');
   hud.classList.add('hidden');
   endScreen.classList.remove('hidden');
   endScreen.classList.add('active');
@@ -952,12 +978,12 @@ function triggerEnd(victory) {
   if (victory) {
     endTitleEl.textContent = 'YOU ESCAPED';
     endTitleEl.classList.add('victory');
-    endSubtitleEl.textContent = 'You wound the final lock and slipped past the chimes.';
+    endSubtitleEl.textContent = customMessage || 'You wound the final lock and slipped past the chimes.';
     audio.playPickup();
   } else {
     endTitleEl.textContent = 'YOU DIED';
     endTitleEl.classList.remove('victory');
-    endSubtitleEl.textContent = 'The Clockwork Stalker claimed another soul.';
+    endSubtitleEl.textContent = customMessage || 'The Clockwork Stalker claimed another soul.';
     audio.playSting();
   }
 }
