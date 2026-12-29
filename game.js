@@ -1,0 +1,622 @@
+// Clock Room — Phase 1: 2D Horror Game
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const startScreen = document.getElementById('startScreen');
+const endScreen = document.getElementById('endScreen');
+const hud = document.getElementById('hud');
+const playBtn = document.getElementById('playBtn');
+const restartBtn = document.getElementById('restartBtn');
+const keysCountEl = document.getElementById('keysCount');
+const batteryFillEl = document.getElementById('batteryFill');
+const objectiveTextEl = document.getElementById('objectiveText');
+const endTitleEl = document.getElementById('endTitle');
+const endSubtitleEl = document.getElementById('endSubtitle');
+
+// --- Web Audio API Procedural Horror Soundscape ---
+class HorrorAudio {
+  constructor() {
+    this.ctx = null;
+    this.droneOsc = null;
+    this.tickTimer = 0;
+    this.heartbeatTimer = 0;
+  }
+
+  init() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return;
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    this.ctx = new AudioCtx();
+    this.startDrone();
+  }
+
+  startDrone() {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 42;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 110;
+
+    gain.gain.value = 0.06;
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    this.droneOsc = osc;
+  }
+
+  playTick(isTock = false) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(isTock ? 520 : 680, now);
+    osc.frequency.exponentialRampToValueAtTime(120, now + 0.045);
+
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.055);
+  }
+
+  playHeartbeat(intensity = 0.5) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(65, now);
+    osc.frequency.exponentialRampToValueAtTime(32, now + 0.14);
+
+    gain.gain.setValueAtTime(0.18 * intensity, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.18);
+  }
+
+  playPickup() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.06);
+      gain.gain.setValueAtTime(0.1, now + i * 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.25);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now + i * 0.06);
+      osc.stop(now + i * 0.06 + 0.26);
+    });
+  }
+
+  playClick() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(900, now);
+    gain.gain.setValueAtTime(0.05, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.03);
+  }
+
+  playSting() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.6);
+    gain.gain.setValueAtTime(0.25, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.66);
+  }
+}
+
+const audio = new HorrorAudio();
+
+// --- Game State ---
+let gameState = 'START'; // START | PLAYING | GAMEOVER | VICTORY
+let lastTime = 0;
+let tickParity = false;
+
+const WORLD_W = 1400;
+const WORLD_H = 1000;
+
+const keysPressed = {};
+const mouse = { x: 0, y: 0, worldX: 0, worldY: 0 };
+
+const player = {
+  x: 160,
+  y: 160,
+  radius: 14,
+  speed: 175,
+  angle: 0,
+  flashlightOn: true,
+  battery: 100,
+  keysCollected: 0,
+};
+
+const enemy = {
+  x: 1180,
+  y: 820,
+  radius: 17,
+  baseSpeed: 102,
+  chaseSpeed: 142,
+  angle: Math.PI,
+  patrolIndex: 0,
+  patrolPoints: [
+    { x: 1180, y: 820 },
+    { x: 1180, y: 180 },
+    { x: 700, y: 500 },
+    { x: 220, y: 820 },
+    { x: 700, y: 820 },
+  ],
+};
+
+// Map walls (x, y, w, h)
+const walls = [
+  // Outer boundary
+  { x: 0, y: 0, w: WORLD_W, h: 28 },
+  { x: 0, y: WORLD_H - 28, w: WORLD_W, h: 28 },
+  { x: 0, y: 0, w: 28, h: WORLD_H },
+  { x: WORLD_W - 28, y: 0, w: 28, h: WORLD_H },
+
+  // Interior Clock Room chambers & pillars
+  { x: 280, y: 28, w: 28, h: 280 },
+  { x: 280, y: 440, w: 28, h: 320 },
+  { x: 560, y: 180, w: 28, h: 300 },
+  { x: 560, y: 620, w: 28, h: 220 },
+  { x: 560, y: 180, w: 280, h: 28 },
+  { x: 840, y: 180, w: 28, h: 240 },
+  { x: 840, y: 560, w: 28, h: 260 },
+  { x: 1080, y: 28, w: 28, h: 260 },
+  { x: 1080, y: 420, w: 28, h: 360 },
+  { x: 280, y: 760, w: 280, h: 28 },
+  { x: 868, y: 760, w: 212, h: 28 },
+];
+
+// Decorative grandfather clocks
+const clocks = [
+  { x: 120, y: 60 },
+  { x: 690, y: 230 },
+  { x: 1250, y: 80 },
+  { x: 420, y: 920 },
+  { x: 1260, y: 920 },
+];
+
+// 3 Winding Keys to collect
+let collectibles = [];
+const exitDoor = { x: 1340, y: 460, w: 32, h: 88, unlocked: false };
+
+function resetGame() {
+  player.x = 140;
+  player.y = 140;
+  player.angle = 0;
+  player.flashlightOn = true;
+  player.battery = 100;
+  player.keysCollected = 0;
+
+  enemy.x = 1180;
+  enemy.y = 820;
+  enemy.patrolIndex = 0;
+
+  collectibles = [
+    { x: 150, y: 870, collected: false, bob: 0 },
+    { x: 700, y: 340, collected: false, bob: 1.5 },
+    { x: 1240, y: 140, collected: false, bob: 3.1 },
+  ];
+
+  exitDoor.unlocked = false;
+  updateHUD();
+}
+
+function updateHUD() {
+  keysCountEl.textContent = `${player.keysCollected} / 3`;
+  batteryFillEl.style.width = `${Math.max(0, player.battery)}%`;
+  if (exitDoor.unlocked) {
+    objectiveTextEl.textContent = 'Exit Unlocked! Reach the East Door';
+  } else {
+    objectiveTextEl.textContent = `Find ${3 - player.keysCollected} Winding Key${3 - player.keysCollected === 1 ? '' : 's'}`;
+  }
+}
+
+// --- Resize ---
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// --- Input ---
+window.addEventListener('keydown', (e) => {
+  keysPressed[e.key.toLowerCase()] = true;
+  if (e.key.toLowerCase() === 'f' && gameState === 'PLAYING') {
+    if (player.battery > 0) {
+      player.flashlightOn = !player.flashlightOn;
+      audio.playClick();
+    }
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  keysPressed[e.key.toLowerCase()] = false;
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = e.clientX - rect.left;
+  mouse.y = e.clientY - rect.top;
+});
+
+playBtn.addEventListener('click', () => {
+  audio.init();
+  resetGame();
+  gameState = 'PLAYING';
+  startScreen.classList.remove('active');
+  startScreen.classList.add('hidden');
+  hud.classList.remove('hidden');
+});
+
+restartBtn.addEventListener('click', () => {
+  audio.init();
+  resetGame();
+  gameState = 'PLAYING';
+  endScreen.classList.remove('active');
+  endScreen.classList.add('hidden');
+  hud.classList.remove('hidden');
+});
+
+// --- Collision Helpers ---
+function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
+  const closestX = Math.max(rx, Math.min(cx, rx + rw));
+  const closestY = Math.max(ry, Math.min(cy, ry + rh));
+  const dx = cx - closestX;
+  const dy = cy - closestY;
+  return dx * dx + dy * dy < cr * cr;
+}
+
+function moveWithCollisions(entity, dx, dy) {
+  entity.x += dx;
+  for (const w of walls) {
+    if (circleRectCollide(entity.x, entity.y, entity.radius, w.x, w.y, w.w, w.h)) {
+      entity.x -= dx;
+      break;
+    }
+  }
+  entity.y += dy;
+  for (const w of walls) {
+    if (circleRectCollide(entity.x, entity.y, entity.radius, w.x, w.y, w.w, w.h)) {
+      entity.y -= dy;
+      break;
+    }
+  }
+}
+
+// --- Update ---
+function update(dt) {
+  if (gameState !== 'PLAYING') return;
+
+  // Clock tick sound every 1s
+  audio.tickTimer += dt;
+  if (audio.tickTimer >= 1.0) {
+    audio.tickTimer = 0;
+    tickParity = !tickParity;
+    audio.playTick(tickParity);
+  }
+
+  // Player movement
+  let mx = 0;
+  let my = 0;
+  if (keysPressed['w'] || keysPressed['arrowup']) my -= 1;
+  if (keysPressed['s'] || keysPressed['arrowdown']) my += 1;
+  if (keysPressed['a'] || keysPressed['arrowleft']) mx -= 1;
+  if (keysPressed['d'] || keysPressed['arrowright']) mx += 1;
+
+  if (mx !== 0 || my !== 0) {
+    const len = Math.hypot(mx, my);
+    mx = (mx / len) * player.speed * dt;
+    my = (my / len) * player.speed * dt;
+    moveWithCollisions(player, mx, my);
+  }
+
+  // Camera offset
+  const camX = Math.max(0, Math.min(WORLD_W - canvas.width, player.x - canvas.width / 2));
+  const camY = Math.max(0, Math.min(WORLD_H - canvas.height, player.y - canvas.height / 2));
+  mouse.worldX = mouse.x + camX;
+  mouse.worldY = mouse.y + camY;
+  player.angle = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
+
+  // Flashlight battery
+  if (player.flashlightOn) {
+    player.battery = Math.max(0, player.battery - 3.2 * dt);
+    if (player.battery === 0) player.flashlightOn = false;
+  } else {
+    player.battery = Math.min(100, player.battery + 6.5 * dt);
+  }
+
+  // Collectibles
+  for (const key of collectibles) {
+    key.bob += dt * 3;
+    if (!key.collected && Math.hypot(player.x - key.x, player.y - key.y) < player.radius + 16) {
+      key.collected = true;
+      player.keysCollected += 1;
+      audio.playPickup();
+      if (player.keysCollected >= 3) {
+        exitDoor.unlocked = true;
+      }
+      updateHUD();
+    }
+  }
+
+  // Enemy AI (The Clockwork Stalker)
+  const distToPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+  const isChasing = distToPlayer < 340;
+  const target = isChasing ? player : enemy.patrolPoints[enemy.patrolIndex];
+  const speed = isChasing ? enemy.chaseSpeed : enemy.baseSpeed;
+
+  const angleToTarget = Math.atan2(target.y - enemy.y, target.x - enemy.x);
+  enemy.angle = angleToTarget;
+  moveWithCollisions(enemy, Math.cos(angleToTarget) * speed * dt, Math.sin(angleToTarget) * speed * dt);
+
+  if (!isChasing && Math.hypot(target.x - enemy.x, target.y - enemy.y) < 20) {
+    enemy.patrolIndex = (enemy.patrolIndex + 1) % enemy.patrolPoints.length;
+  }
+
+  // Proximity heartbeat
+  if (distToPlayer < 360) {
+    const intensity = 1 - distToPlayer / 360;
+    const interval = Math.max(0.32, 0.9 - intensity * 0.55);
+    audio.heartbeatTimer += dt;
+    if (audio.heartbeatTimer >= interval) {
+      audio.heartbeatTimer = 0;
+      audio.playHeartbeat(intensity);
+    }
+  }
+
+  // Check caught
+  if (distToPlayer < player.radius + enemy.radius - 2) {
+    triggerEnd(false);
+    return;
+  }
+
+  // Check victory
+  if (
+    exitDoor.unlocked &&
+    circleRectCollide(player.x, player.y, player.radius + 4, exitDoor.x, exitDoor.y, exitDoor.w, exitDoor.h)
+  ) {
+    triggerEnd(true);
+  }
+
+  updateHUD();
+}
+
+function triggerEnd(victory) {
+  gameState = victory ? 'VICTORY' : 'GAMEOVER';
+  hud.classList.add('hidden');
+  endScreen.classList.remove('hidden');
+  endScreen.classList.add('active');
+
+  if (victory) {
+    endTitleEl.textContent = 'YOU ESCAPED';
+    endTitleEl.classList.add('victory');
+    endSubtitleEl.textContent = 'You wound the final lock and slipped past the chimes.';
+    audio.playPickup();
+  } else {
+    endTitleEl.textContent = 'YOU DIED';
+    endTitleEl.classList.remove('victory');
+    endSubtitleEl.textContent = 'The Clockwork Stalker claimed another soul.';
+    audio.playSting();
+  }
+}
+
+// --- Render ---
+function drawStartBackground(time) {
+  ctx.fillStyle = '#050507';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const cx = canvas.width / 2;
+  const cy = canvas.height / 2;
+  const r = Math.min(canvas.width, canvas.height) * 0.36;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = 'rgba(139, 30, 30, 0.14)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Rotating subtle gear teeth
+  ctx.rotate(time * 0.00015);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * (r - 12), Math.sin(a) * (r - 12));
+    ctx.lineTo(Math.cos(a) * (r + 12), Math.sin(a) * (r + 12));
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function render(time) {
+  if (gameState === 'START') {
+    drawStartBackground(time);
+    return;
+  }
+
+  ctx.fillStyle = '#09090c';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const camX = Math.max(0, Math.min(WORLD_W - canvas.width, player.x - canvas.width / 2));
+  const camY = Math.max(0, Math.min(WORLD_H - canvas.height, player.y - canvas.height / 2));
+
+  ctx.save();
+  ctx.translate(-camX, -camY);
+
+  // Floor floorboards
+  ctx.strokeStyle = '#121115';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < WORLD_W; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, WORLD_H);
+    ctx.stroke();
+  }
+  for (let y = 0; y < WORLD_H; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(WORLD_W, y);
+    ctx.stroke();
+  }
+
+  // Grandfather clocks
+  for (const c of clocks) {
+    ctx.fillStyle = '#241a14';
+    ctx.fillRect(c.x - 16, c.y - 16, 32, 32);
+    ctx.strokeStyle = '#5c4632';
+    ctx.strokeRect(c.x - 16, c.y - 16, 32, 32);
+    ctx.fillStyle = '#c8b89a';
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Exit Door
+  ctx.fillStyle = exitDoor.unlocked ? '#2e6b3e' : '#4a1818';
+  ctx.fillRect(exitDoor.x, exitDoor.y, exitDoor.w, exitDoor.h);
+  ctx.strokeStyle = exitDoor.unlocked ? '#7be094' : '#8b1e1e';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(exitDoor.x, exitDoor.y, exitDoor.w, exitDoor.h);
+
+  // Collectibles (Winding Keys)
+  for (const key of collectibles) {
+    if (key.collected) continue;
+    const by = key.y + Math.sin(key.bob) * 4;
+    ctx.fillStyle = '#d4a857';
+    ctx.beginPath();
+    ctx.arc(key.x, by, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff0c2';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Walls
+  ctx.fillStyle = '#18161a';
+  ctx.strokeStyle = '#2e2930';
+  ctx.lineWidth = 1.5;
+  for (const w of walls) {
+    ctx.fillRect(w.x, w.y, w.w, w.h);
+    ctx.strokeRect(w.x, w.y, w.w, w.h);
+  }
+
+  // Enemy
+  ctx.save();
+  ctx.translate(enemy.x, enemy.y);
+  ctx.rotate(enemy.angle);
+  ctx.fillStyle = '#1a0a0c';
+  ctx.beginPath();
+  ctx.arc(0, 0, enemy.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#6e1414';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // Glowing red eyes
+  ctx.fillStyle = '#ff2a2a';
+  ctx.beginPath();
+  ctx.arc(8, -5, 2.5, 0, Math.PI * 2);
+  ctx.arc(8, 5, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Player
+  ctx.save();
+  ctx.translate(player.x, player.y);
+  ctx.rotate(player.angle);
+  ctx.fillStyle = '#8c7f70';
+  ctx.beginPath();
+  ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d4a857';
+  ctx.fillRect(8, -3, 10, 6);
+  ctx.restore();
+
+  ctx.restore();
+
+  // Darkness & Flashlight Mask
+  const px = player.x - camX;
+  const py = player.y - camY;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(3, 3, 5, 0.94)';
+  ctx.beginPath();
+  ctx.rect(0, 0, canvas.width, canvas.height);
+
+  // Subtle ambient circle around player
+  ctx.moveTo(px, py);
+  ctx.arc(px, py, 70, 0, Math.PI * 2, true);
+
+  // Flashlight cone
+  if (player.flashlightOn && player.battery > 0) {
+    const flicker = player.battery < 20 && Math.random() < 0.2 ? 0.5 : 1;
+    const coneLen = 360 * flicker;
+    const spread = 0.44;
+    ctx.moveTo(px, py);
+    ctx.arc(px, py, coneLen, player.angle - spread, player.angle + spread, false);
+    ctx.closePath();
+  }
+  ctx.fill('evenodd');
+  ctx.restore();
+
+  // Enemy eyes pierce the darkness slightly when nearby
+  const distToPlayer = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+  if (distToPlayer < 420) {
+    const ex = enemy.x - camX;
+    const ey = enemy.y - camY;
+    ctx.save();
+    ctx.translate(ex, ey);
+    ctx.rotate(enemy.angle);
+    ctx.fillStyle = 'rgba(255, 35, 35, 0.75)';
+    ctx.beginPath();
+    ctx.arc(8, -5, 2.2, 0, Math.PI * 2);
+    ctx.arc(8, 5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function gameLoop(time) {
+  const dt = Math.min(0.05, (time - lastTime) / 1000 || 0);
+  lastTime = time;
+  update(dt);
+  render(time);
+  requestAnimationFrame(gameLoop);
+}
+
+requestAnimationFrame(gameLoop);
