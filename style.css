@@ -224,6 +224,22 @@ body {
   transition: width 0.15s linear;
 }
 
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.level-badge {
+  background: #2a0c0c;
+  border: 1px solid #8b1e1e;
+  padding: 0.55rem 0.85rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #e6dccb;
+}
+
 .objective-text {
   background: rgba(8, 8, 10, 0.72);
   border: 1px solid rgba(139, 30, 30, 0.35);

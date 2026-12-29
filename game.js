@@ -9,7 +9,9 @@ const playBtn = document.getElementById('playBtn');
 const restartBtn = document.getElementById('restartBtn');
 const keysCountEl = document.getElementById('keysCount');
 const batteryFillEl = document.getElementById('batteryFill');
+const levelBadgeEl = document.getElementById('levelBadge');
 const objectiveTextEl = document.getElementById('objectiveText');
+const clockClueEl = document.getElementById('clockClue');
 const endTitleEl = document.getElementById('endTitle');
 const endSubtitleEl = document.getElementById('endSubtitle');
 const clockModal = document.getElementById('clockModal');
@@ -258,7 +260,8 @@ const dustMotes = Array.from({ length: 65 }, () => ({
 let collectibles = [];
 const exitDoor = { x: 1340, y: 460, w: 32, h: 88, unlocked: false };
 
-// Interactive Master Clock (Phase 4)
+// Interactive Master Clock (Phase 4 & 5)
+let currentLevel = 1;
 const masterClock = {
   x: 1180,
   y: 495,
@@ -266,7 +269,7 @@ const masterClock = {
   hour: 12,
   minute: 0,
   targetHour: 3,
-  targetMinute: 15,
+  targetMinute: 0,
   solved: false,
   modalOpen: false,
   dragging: null, // 'hour' | 'minute' | null
@@ -293,13 +296,19 @@ function resetGame() {
   ];
 
   exitDoor.unlocked = false;
+  currentLevel = 1;
+  enemy.baseSpeed = 102;
+  enemy.chaseSpeed = 142;
   masterClock.hour = 12;
   masterClock.minute = 0;
+  masterClock.targetHour = 3;
+  masterClock.targetMinute = 0;
   masterClock.solved = false;
   masterClock.modalOpen = false;
   masterClock.dragging = null;
   clockModal.classList.add('hidden');
   clockModal.classList.remove('active');
+  if (clockClueEl) clockClueEl.innerHTML = 'Clue: <strong>Set the clock to 3:00.</strong>';
   renderInteractiveClock();
   updateHUD();
 }
@@ -307,12 +316,13 @@ function resetGame() {
 function updateHUD() {
   keysCountEl.textContent = `${player.keysCollected} / 3`;
   batteryFillEl.style.width = `${Math.max(0, player.battery)}%`;
+  if (levelBadgeEl) levelBadgeEl.textContent = `LEVEL ${currentLevel}`;
   if (exitDoor.unlocked) {
     objectiveTextEl.textContent = 'Exit Unlocked! Reach the East Door';
-  } else if (player.keysCollected >= 3 && !masterClock.solved) {
-    objectiveTextEl.textContent = 'Set the Master Clock to 03:15';
+  } else if (currentLevel === 1) {
+    objectiveTextEl.textContent = 'Clue: Set the clock to 3:00.';
   } else if (!masterClock.solved) {
-    objectiveTextEl.textContent = `Find ${3 - player.keysCollected} Keys & Set Master Clock`;
+    objectiveTextEl.textContent = 'Level 2 Clue: Set the clock to 9:15.';
   } else {
     objectiveTextEl.textContent = `Find ${3 - player.keysCollected} Winding Key${3 - player.keysCollected === 1 ? '' : 's'}`;
   }
@@ -361,15 +371,31 @@ function checkMasterClockSolved() {
     masterClock.hour === masterClock.targetHour &&
     masterClock.minute === masterClock.targetMinute
   ) {
-    masterClock.solved = true;
     audio.playPickup();
-    if (player.keysCollected >= 3) {
-      exitDoor.unlocked = true;
+    if (currentLevel === 1) {
+      // Unlock Level 2
+      currentLevel = 2;
+      masterClock.hour = 12;
+      masterClock.minute = 0;
+      masterClock.targetHour = 9;
+      masterClock.targetMinute = 15;
+      enemy.baseSpeed = 115;
+      enemy.chaseSpeed = 155;
+      if (clockClueEl) clockClueEl.innerHTML = 'Level 2 Clue: <strong>Set the clock to 9:15.</strong>';
+      updateHUD();
+      setTimeout(() => {
+        toggleClockModal(false);
+      }, 550);
+    } else {
+      masterClock.solved = true;
+      if (player.keysCollected >= 3) {
+        exitDoor.unlocked = true;
+      }
+      updateHUD();
+      setTimeout(() => {
+        toggleClockModal(false);
+      }, 550);
     }
-    updateHUD();
-    setTimeout(() => {
-      toggleClockModal(false);
-    }, 550);
   }
 }
 
